@@ -21,6 +21,12 @@
 
 Calabi for OpenWrt 为 OpenWrt 路由器提供 WireGuard 组网、子网路由通告与本地服务接入能力。内置的原生 LuCI 应用同时支持 [calabi.net](https://calabi.net) API 密钥入网与自建 `calabi-coord` 邀请入网。
 
+<p align="center">
+  <img src="docs/images/openwrt-argon-overview.png" width="760" alt="OpenWrt Argon 主题下的 Calabi LuCI 概览页">
+  <br>
+  <sub>OpenWrt Argon 主题下的 Calabi LuCI 概览页，图中使用示例设备名称与流量数据。</sub>
+</p>
+
 本仓库维护 OpenWrt 软件包、LuCI 视图与 `rpcd` 桥接、`procd` 服务脚本以及 `fw4` 防火墙集成；底层守护进程来自 [calabinet/calabi](https://github.com/calabinet/calabi)，并通过 `core-source.json` 锁定到完整的公开提交。
 
 ## 兼容性

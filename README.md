@@ -21,6 +21,12 @@
 
 Calabi for OpenWrt brings WireGuard mesh networking, advertised subnet routes, and local service endpoints to OpenWrt routers. The native LuCI application manages both [calabi.net](https://calabi.net) API key enrollment and self-hosted `calabi-coord` enrollment.
 
+<p align="center">
+  <img src="docs/images/openwrt-argon-overview.png" width="760" alt="Calabi for OpenWrt overview page in the LuCI Argon theme">
+  <br>
+  <sub>Calabi LuCI overview page in the OpenWrt Argon theme, rendered with example device names and traffic data.</sub>
+</p>
+
 This repository maintains the OpenWrt packages, LuCI views and `rpcd` bridge, `procd` service startup, and `fw4` firewall integration. The daemon comes from [calabinet/calabi](https://github.com/calabinet/calabi), pinned to a complete public commit in `core-source.json`.
 
 ## Compatibility
