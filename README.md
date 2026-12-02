@@ -78,3 +78,7 @@ Calabi for OpenWrt is built on top of open-source projects, including:
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Network diagnostics
+
+The Mesh page provides an on-demand network check showing NAT type, hole-punching capability and local, mesh, public and IPv6 addresses. Checks run only when requested. Self-hosted mode uses only its configured STUN servers. Peer connections show the active address and distinguish LAN/public direct connections from platform/self-hosted relays. Offline peers do not show stale connection addresses.

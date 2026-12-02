@@ -2,6 +2,7 @@
 'require baseclass';
 'require calabi.dashboard as dashboard';
 'require calabi.frame as frame';
+'require calabi.netcheck as netcheck';
 'require fs';
 'require poll';
 'require rpc';
@@ -481,6 +482,19 @@ function peerOverlay(peer) {
 	return peer.overlay || prefix?.slice(0, -3) || '';
 }
 
+function privateEndpoint(endpoint) {
+	const host = (endpoint || '').trim().replace(/^\[([^\]]+)\](?::\d+)?$/, '$1').replace(/^(\d+\.\d+\.\d+\.\d+):\d+$/, '$1').split('%')[0];
+	if (host.includes(':')) {
+		if (!/^[0-9a-f:]+$/i.test(host)) return null;
+		try { new URL('http://[' + host + ']/'); } catch (e) { return null; }
+		return /^(?:fc|fd)[0-9a-f]{2}:/i.test(host) || /^fe[89ab][0-9a-f]:/i.test(host);
+	}
+	const parts = host.split('.');
+	if (parts.length !== 4 || parts.some(p => !/^\d+$/.test(p) || Number(p) > 255)) return null;
+	const [a, b] = parts.map(Number);
+	return a === 10 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168;
+}
+
 function peerTable(peers, nodes) {
 	const presence = new Map(nodes.map(node => [node.overlay, node]));
 	const enriched = peers.map(peer => {
@@ -488,10 +502,12 @@ function peerTable(peers, nodes) {
 		return [peer, ip, presence.get(ip)];
 	});
 	enriched.sort((a, b) => Number(b[2]?.online === true) - Number(a[2]?.online === true));
-	const list = table([_('Peers'), _('Overlay IP'), _('Connection'), _('Traffic (RX / TX)'), _('Accessible subnets')], enriched.map(([peer, ip, node]) => {
+	const list = table([_('Peers'), _('Overlay IP'), _('Connection path'), _('Connection address'), _('Traffic (RX / TX)'), _('Accessible subnets')], enriched.map(([peer, ip, node]) => {
 		const os = ({ windows: 'Windows', darwin: 'macOS', linux: 'Linux', android: 'Android', ios: 'iOS' })[peer.os] || peer.os;
 		const presenceKnown = typeof node?.online === 'boolean';
-		const link = peer.path === 'direct' ? _('Direct') : peer.path === 'relay' ? _('Relay') : '';
+		const scope = peer.path === 'direct' ? privateEndpoint(peer.endpoint) : null;
+		const link = peer.path === 'direct' ? [_('Direct'), scope === true ? _('LAN') : scope === false ? _('Public network') : ''].filter(Boolean).join(' · ') :
+			peer.path === 'relay' ? (peer.relay_region ? (peer.relay_region.startsWith('self-') ? _('Self-hosted relay') : _('Platform relay')) : _('Relay')) : '';
 		const rtt = peer.path === 'direct' ? peer.rtt_micros : peer.relay_rtt_micros;
 		const delay = link && rtt > 0 ? ' · ' + (rtt / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' ms' : '';
 		const team = [os, node?.owner].filter(Boolean).join(' · ');
@@ -511,6 +527,7 @@ function peerTable(peers, nodes) {
 			presenceKnown && !node.online ? '—' : E('span', {
 				title: peer.path === 'relay' && delay ? _('Latency to the relay') : null
 			}, [link ? link + delay : '—']),
+			presenceKnown && !node.online || !link || !peer.endpoint ? '—' : E('code', { class: 'calabi-connection-address' }, [peer.endpoint]),
 			E('span', { class: 'calabi-peer-traffic' }, [dashboard.formatBytes(peer.rx_bytes) + ' / ' + dashboard.formatBytes(peer.tx_bytes)]),
 			routes.length ? E('div', { class: 'calabi-peer-subnets' }, routes.map(route => E('code', {}, [route]))) : '—'
 		];
@@ -586,7 +603,7 @@ function meshPage(initial, services, platform) {
 		s.health_checked ? (s.target_ok ? _('Reachable') : _('Unreachable')) : '—',
 		action(_('Remove'), report => save(report, 'mesh_services_save', { items: svc.filter(row => row !== s) }), 'cbi-button-negative')]);
 	return [
-		statusPanel, peersPanel,
+		statusPanel, netcheck.card(() => read('netcheck'), explain, section, metrics, notice), peersPanel,
 		section(_('Mesh services'), [services.ok ? table([_('Name'), _('Protocol'), _('Port'), _('Target'), _('Approval'), _('Health'), _('Actions')], records) : notice(explain(services))],
 			{ actions: action(_('Declare mesh service'), () => {
 				const name = text(), proto = select([['tcp', 'TCP'], ['udp', 'UDP']]), port = text('', 'number'), target = text('', 'text', '127.0.0.1:8080'), note = text();

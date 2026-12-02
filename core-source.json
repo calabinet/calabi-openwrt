@@ -2,12 +2,12 @@
   "schema": "calabi.openwrt.build-inputs/v1",
   "core": {
     "repository": "https://github.com/calabinet/calabi.git",
-    "commit": "62ba9aef49835c8e0a10cf18f384085e0a2295ff",
-    "tree": "960a967d1302fa5e19a9c9981ad5ba0b2908a80b",
-    "version": "2.9.0",
+    "commit": "cd05c2fbb2486cb633517299e1676fba5bcb1b4d",
+    "tree": "933ac46baace2cbfd4a7ba9fdcea28e9d5d70f47",
+    "version": "2.12.0",
     "go": "go1.26.3",
-    "source_date_epoch": 1795324496,
-    "ldflags": "-s -w -X main.version=2.9.0 -X main.defaultBFFConsole=https://api.calabi.net -X main.defaultConsoleWeb=https://console.calabi.net -X main.defaultServer="
+    "source_date_epoch": 1796111688,
+    "ldflags": "-s -w -X main.version=2.12.0 -X main.defaultBFFConsole=https://api.calabi.net -X main.defaultConsoleWeb=https://console.calabi.net -X main.defaultServer="
   },
   "sdk": {
     "series": "23.05",
@@ -26,8 +26,8 @@
     "tree": "5b965b47126b7ea3c5b41074b85fb0d78ad89ec8"
   },
   "platform_ca": {
-    "manifest": "https://github.com/calabinet/calabi/releases/download/v2.9.0/build-manifest.json",
-    "manifest_sha256": "66ff70bef6d563eaffd7ec165c1a8f44a8584c648824c89b2b48a305ad0e8a0f",
+    "manifest": "https://github.com/calabinet/calabi/releases/download/v2.12.0/build-manifest.json",
+    "manifest_sha256": "8177ae1be6f1bdde6eb579db9807f4d0038e5eb1ff358dcaea1678761d0ec1d0",
     "path": "apps/client/internal/transport/certs/edge-ca.pem",
     "pem_sha256": "8fb0518972f0f31894edc194576163d59db1f88d07750d854e4c6ece0fa1e2a6",
     "der_sha256": "685dca578215ea08975c24e6d69dd95ec58e26ffb287777bb77dbd7515ff7071"

@@ -526,6 +526,10 @@
 	.calabi-grid-subnets .calabi-field { grid-template-columns: minmax(0, 1fr); }
 }
 
+.calabi-connection-address { overflow-wrap: anywhere; white-space: normal; }
+.calabi-workspace .calabi-peer-table .calabi-table { min-width: 58rem; }
+.calabi-peer-table td:nth-child(2) { white-space: nowrap; }
+
 @media (min-width: 1180px) {
 	.calabi-grid.calabi-grid-subnets {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);

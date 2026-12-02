@@ -1346,3 +1346,99 @@ msgstr "添加 IPv4 子网或单个 IPv4 地址。子网经管理员批准后发
 
 msgid "Enter the IPv4 address of one host in a subnet above, add it, then save. An administrator approves the request."
 msgstr "填写上方子网内的单个 IPv4 地址，点「添加」后保存，再由管理员审批。"
+
+msgid "Connection address"
+msgstr "连接地址"
+
+msgid "LAN"
+msgstr "局域网"
+
+msgid "Public network"
+msgstr "公网"
+
+msgid "Self-hosted relay"
+msgstr "自建中继"
+
+msgid "Platform relay"
+msgstr "平台中继"
+
+msgid "Check network"
+msgstr "检测网络"
+
+msgid "Open network"
+msgstr "开放网络"
+
+msgid "NAT1 · Full cone"
+msgstr "NAT1 · 完全圆锥型"
+
+msgid "NAT2 · Restricted cone"
+msgstr "NAT2 · 地址受限圆锥型"
+
+msgid "NAT3 · Port restricted cone"
+msgstr "NAT3 · 端口受限圆锥型"
+
+msgid "Cone NAT · subtype unknown"
+msgstr "圆锥型 NAT · 子类型未知"
+
+msgid "NAT4 · Symmetric"
+msgstr "NAT4 · 对称型"
+
+msgid "UDP unavailable"
+msgstr "UDP 不可用"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "Direct connection available"
+msgstr "可直接连接"
+
+msgid "Hole punching supported"
+msgstr "支持打洞"
+
+msgid "Hole punching limited"
+msgstr "打洞能力受限"
+
+msgid "Hole punching unavailable"
+msgstr "无法打洞"
+
+msgid "Not determined"
+msgstr "尚未确定"
+
+msgid "Checking network…"
+msgstr "正在检测网络…"
+
+msgid "Upgrade the Calabi core to use network diagnostics."
+msgstr "请升级 Calabi 核心以使用网络诊断。"
+
+msgid "NAT type"
+msgstr "NAT 类型"
+
+msgid "Connectivity"
+msgstr "连接能力"
+
+msgid "Local addresses"
+msgstr "本机地址"
+
+msgid "Public address"
+msgstr "公网地址"
+
+msgid "IPv6 address"
+msgstr "IPv6 地址"
+
+msgid "Checked at"
+msgstr "检测时间"
+
+msgid "The available STUN servers could not fully determine the NAT type. This does not mean mesh connectivity is unavailable."
+msgstr "现有 STUN 服务器无法完整确定 NAT 类型，这不代表组网不可用。"
+
+msgid "Check again"
+msgstr "重新检测"
+
+msgid "The network check failed. Try again."
+msgstr "网络检测失败，请重试。"
+
+msgid "Network diagnostics"
+msgstr "网络诊断"
+
+msgid "Checks run only when requested. Results stay on this device. Platform mode may contact public STUN servers; self-hosted mode uses only its configured servers."
+msgstr "仅在点击后检测，结果仅在本机展示。平台模式可能访问公共 STUN 服务器，自建模式仅使用其配置的服务器。"

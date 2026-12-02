@@ -45,6 +45,7 @@ var reads = map[string]action{
 	"platform_identity": {"GET", "/v1/platform/identity", nil},
 	"account":           {"GET", "/v1/me", nil},
 	"mesh":              {"GET", "/v1/mesh", nil},
+	"netcheck":          {"GET", "/v1/netcheck", nil},
 	"mesh_nodes":        {"GET", "/v1/mesh/nodes", nil},
 	"routes":            {"GET", "/v1/mesh/advertise", nil},
 	"mesh_services":     {"GET", "/v1/mesh/services", nil},
@@ -780,11 +781,14 @@ func project(op string, d object) object {
 	case "usage_mesh":
 		return object{"today": pick(asObject(d["today"]), "relay"), "month": pick(asObject(d["month"]), "relay"),
 			"daily": rows(d["daily"], "date", "relay")}
+	case "netcheck":
+		return pick(d, "nat_type", "hole_punch", "overlay_ip", "local_ip", "local_ips", "public_ip", "public_port",
+			"ipv6", "port_varies", "probe_source", "probed_at", "duration_ms", "servers_used", "detail")
 	case "mesh":
 		out := pick(d, "enabled", "up", "paused", "overlay", "name", "netmap_seen", "published_routes", "unaliased_routes", "org_id", "enrollment_error")
 		out["aliases"] = rows(d["subnet_aliases"], "real", "alias")
 		out["peers"] = rows(d["peers"], "name", "overlay", "os", "path", "allowed_ips", "rx_bytes", "tx_bytes",
-			"rtt_micros", "relay_rtt_micros")
+			"rtt_micros", "relay_rtt_micros", "endpoint", "relay_region")
 		return out
 	case "mesh_nodes":
 		nodes := rows(d["items"], "overlay", "online", "owner_email")

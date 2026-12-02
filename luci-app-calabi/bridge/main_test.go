@@ -17,6 +17,26 @@ func TestReadCannotDispatchWritesOrChoosePath(t *testing.T) {
 	}
 }
 
+func TestNetworkDiagnosticsProjection(t *testing.T) {
+	if a := reads["netcheck"]; a.method != "GET" || a.path != "/v1/netcheck" || len(a.fields) != 0 {
+		t.Fatal("diagnostics must use the fixed read-only daemon route")
+	}
+	if r := handle(call{Operation: "netcheck", Data: object{"server": "untrusted.example"}}, true); r["code"] != "unsupported_operation" {
+		t.Fatal("write dispatcher accepted diagnostics")
+	}
+	got := project("netcheck", object{"nat_type": "cone", "public_ip": "203.0.113.1", "port_varies": false,
+		"local_ips": []any{"192.0.2.1"}, "api_key": "fixture-secret", "private_key": "fixture-secret"})
+	if got["nat_type"] != "cone" || got["public_ip"] != "203.0.113.1" || got["port_varies"] != false || len(got) != 4 {
+		t.Fatalf("diagnostics projection dropped data or exposed unlisted fields: %+v", got)
+	}
+	mesh := project("mesh", object{"peers": []any{object{"path": "relay", "endpoint": "203.0.113.2:443",
+		"relay_region": "self-region-1", "private_key": "fixture-secret"}}})
+	peers := mesh["peers"].([]object)
+	if len(peers) != 1 || peers[0]["endpoint"] != "203.0.113.2:443" || peers[0]["relay_region"] != "self-region-1" || peers[0]["private_key"] != nil {
+		t.Fatalf("peer connection projection is incomplete or unsafe: %+v", peers)
+	}
+}
+
 func TestEndpointProjectionOmitsSecrets(t *testing.T) {
 	d := endpoint(object{
 		"id":          json.Number("9007199254740993"),
