@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.12.0 (unreleased)
+## 2.12.0 (2026-12-01)
 
 - **Added:** On-demand NAT diagnostics in LuCI, with NAT type, hole-punching capability, network addresses and local check time.
 - **Added:** Peer connection addresses and LAN/public direct-path and platform/self-hosted relay labels.

@@ -1,6 +1,6 @@
 # Release preparation
 
-The next planned integration release is **2.12.0** with `calabi 2.12.0-1` and `luci-app-calabi 0.1.0-33`. The previous stable release already used LuCI `0.1.0-32`; do not publish different contents under that package version.
+The current stable integration release is **2.12.0** with `calabi 2.12.0-1` and `luci-app-calabi 0.1.0-33`. The previous stable release already used LuCI `0.1.0-32`; do not publish different contents under that package version.
 
 1. Select a clean public integration commit. Record its full commit and tree IDs together with [core-source.json](core-source.json). Keep the Calabi core fixed to the commit in that lock.
 2. Follow [BUILD.md](BUILD.md) to build from two independent source checkouts and SDK extractions. Compare the binaries, translation catalog and IPKs. Verify package versions, architecture, dependencies, root ownership and installed file modes. Preserve the manifest's production CA and linker flags.
