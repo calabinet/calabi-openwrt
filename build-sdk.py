@@ -65,7 +65,8 @@ def main():
     (sdk / '.config').write_text('CONFIG_PACKAGE_calabi=m\nCONFIG_PACKAGE_luci-app-calabi=m\n')
     epoch = str(json.loads((source / 'core-source.json').read_text())['core']['source_date_epoch'])
     env = dict(os.environ, SOURCE_DATE_EPOCH=epoch, PKG_SOURCE_DATE_EPOCH=epoch)
-    subprocess.run(['make', 'defconfig'], cwd=sdk, env=env, check=True)
+    timestamps = [f'SOURCE_DATE_EPOCH={epoch}', f'PKG_SOURCE_DATE_EPOCH={epoch}']
+    subprocess.run(['make', 'defconfig', *timestamps], cwd=sdk, env=env, check=True)
     uses_apk = 'CONFIG_USE_APK=y' in (sdk / '.config').read_text()
     if uses_apk != (args.series == '25.12'):
         raise SystemExit('SDK package format mismatch')
@@ -73,7 +74,7 @@ def main():
         subprocess.run(['make', '-r', '-C', f'package/{package}', f'BUILD_SUBDIR=package/{package}',
                         'OPENWRT_BUILD=1', f'TOPDIR={sdk}', f'STAGING_DIR_HOST={sdk}/staging_dir/host',
                         f'FAKEROOT={args.fakeroot}', f'CALABI_OPENWRT_SERIES={args.series}',
-                        'compile', 'V=s'], cwd=sdk, env=env, check=True)
+                        'compile', 'V=s', *timestamps], cwd=sdk, env=env, check=True)
     args.output.mkdir(parents=True, exist_ok=True)
     extension = 'apk' if uses_apk else 'ipk'
     artifacts = sorted(p for p in (sdk / 'bin').rglob(f'*.{extension}')
