@@ -17,17 +17,17 @@
 		"depends": { "acl": [ "luci-app-calabi" ] },
 		"action": { "type": "view", "path": "calabi/mesh" }
 	},
-	"admin/services/calabi/subnets": {
-		"title": "Subnets",
-		"order": 30,
-		"depends": { "acl": [ "luci-app-calabi" ] },
-		"action": { "type": "view", "path": "calabi/subnets" }
-	},
 	"admin/services/calabi/endpoints": {
 		"title": "Endpoints",
 		"order": 40,
 		"depends": { "acl": [ "luci-app-calabi" ] },
 		"action": { "type": "view", "path": "calabi/endpoints" }
+	},
+	"admin/services/calabi/tools": {
+		"title": "Tools",
+		"order": 45,
+		"depends": { "acl": [ "luci-app-calabi" ] },
+		"action": { "type": "view", "path": "calabi/tools" }
 	},
 	"admin/services/calabi/logs": {
 		"title": "Logs",

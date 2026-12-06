@@ -1442,3 +1442,78 @@ msgstr "网络诊断"
 
 msgid "Checks run only when requested. Results stay on this device. Platform mode may contact public STUN servers; self-hosted mode uses only its configured servers."
 msgstr "仅在点击后检测，结果仅在本机展示。平台模式可能访问公共 STUN 服务器，自建模式仅使用其配置的服务器。"
+
+msgid "Tools"
+msgstr "工具"
+
+msgid "Local listening port scan"
+msgstr "本机监听端口扫描"
+
+msgid "Scan ports"
+msgstr "扫描端口"
+
+msgid "Scanning local ports…"
+msgstr "正在扫描本机端口…"
+
+msgid "Not tested"
+msgstr "未检测"
+
+msgid "Bind addresses"
+msgstr "监听地址"
+
+msgid "Service"
+msgstr "服务"
+
+msgid "Mesh reachability"
+msgstr "组网可达性"
+
+msgid "Latency"
+msgstr "延迟"
+
+msgid "No listening TCP ports found."
+msgstr "未发现监听中的 TCP 端口。"
+
+msgid "Scan again"
+msgstr "重新扫描"
+
+msgid "Port scan failed. Try again."
+msgstr "端口扫描失败，请重试。"
+
+msgid "Current self-hosted server"
+msgstr "当前自建服务器"
+
+msgid "Replace server"
+msgstr "更换服务器"
+
+msgid "Mesh is off"
+msgstr "组网已关闭"
+
+msgid "Certificate needs confirmation"
+msgstr "证书待确认"
+
+msgid "New invitation required"
+msgstr "需要新邀请"
+
+msgid "Waiting for approval"
+msgstr "等待审批"
+
+msgid "Save subnet settings to request exit node authorization. An administrator must approve it before peers can route internet traffic through this device."
+msgstr "保存子网设置后将提交出口设备申请，需管理员批准后其他设备才能通过本设备访问外网。"
+
+msgid "Save subnet settings to stop offering this device as an exit node."
+msgstr "保存子网设置后将停止将本设备作为出口设备。"
+
+msgid "Approved by an administrator. Peers can route internet traffic through this device."
+msgstr "管理员已批准，其他组网设备可通过本设备访问外网。"
+
+msgid "Exit node authorization is not active. An administrator must approve it again before peers can route internet traffic through this device."
+msgstr "出口设备授权未生效或已被撤销，需管理员重新批准后其他设备才能通过本设备访问外网。"
+
+msgid "Awaiting administrator approval in Calabi Manager (Mesh → Devices) before peers can use this device as an exit node."
+msgstr "等待管理员在自建管理台（组网 → 设备）批准后，其他设备才能将本设备设为出口设备。"
+
+msgid "Awaiting administrator approval in the console (Mesh → Devices) before peers can use this device as an exit node."
+msgstr "等待管理员在控制台（组网 → 设备）批准后，其他设备才能将本设备设为出口设备。"
+
+msgid "Mesh settings"
+msgstr "组网设置"

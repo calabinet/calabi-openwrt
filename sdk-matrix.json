@@ -1,0 +1,50 @@
+{
+  "schema": "calabi.openwrt.sdk-matrix/v1",
+  "core_source": "core-source.json",
+  "target": "x86/64",
+  "package_arch": "x86_64",
+  "supported_series": {
+    "23.05": {
+      "status": "released",
+      "package_manager": "opkg",
+      "format": "ipk",
+      "sdk": {
+        "series": "23.05",
+        "release": "23.05.6",
+        "target": "x86/64",
+        "arch": "x86_64",
+        "source_commit": "539228933caab51a21c239ec3b7e8f7a366e96b9",
+        "archive": "https://downloads.openwrt.org/releases/23.05.6/targets/x86/64/openwrt-sdk-23.05.6-x86-64_gcc-12.3.0_musl.Linux-x86_64.tar.xz",
+        "sha256": "f22bdac5b702bb823a0ee802e9bbda2a56c0f7a2687e5090113b00910dac995f",
+        "feeds_sha256": "0929c51309de3e5889cd2a5e00b9d209dce7d6638718da9b660e2be522f212be",
+        "signature_key": "92C561DE55AE6552F3C736B82B0151090606D1D9"
+      }
+    },
+    "24.10": {
+      "status": "development_pending_device_acceptance",
+      "package_manager": "opkg",
+      "format": "ipk",
+      "sdk": {
+        "release": "24.10.8",
+        "feeds_file": "feeds.buildinfo",
+        "archive": "https://downloads.openwrt.org/releases/24.10.8/targets/x86/64/openwrt-sdk-24.10.8-x86-64_gcc-13.3.0_musl.Linux-x86_64.tar.zst",
+        "sha256": "ac4a0405d2eea821b06f93c14ba13ffa90ad0457648903df7dde02570027ab21",
+        "feeds_sha256": "8abf2a8ca51671f8bae637cfc79d8dc2a07d9d5029f1f97c18e46a91d7760da3",
+        "rootfs_sha256": "6c94190246a54088e3984fc0c4cbbb518972abb2b10a28e30a0c41554eea8b9d"
+      }
+    },
+    "25.12": {
+      "status": "development_pending_device_acceptance",
+      "package_manager": "apk",
+      "format": "apk-v3",
+      "sdk": {
+        "release": "25.12.6",
+        "feeds_file": "feeds.buildinfo",
+        "archive": "https://downloads.openwrt.org/releases/25.12.6/targets/x86/64/openwrt-sdk-25.12.6-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst",
+        "sha256": "1864152619092e781fa36a401960c8e9ae42d6a364c44ee5f0b197ca5f3c0fcc",
+        "feeds_sha256": "037f68494e8cf059f7cb49dbce7e0f73a3da4db1e73b2b8b7477ff2d2676f40b",
+        "rootfs_sha256": "55e52bb34de582a1ebe56bd50f94ff54ac7c77f5bca9cae807656d1930456da4"
+      }
+    }
+  }
+}

@@ -45,6 +45,7 @@ var reads = map[string]action{
 	"platform_identity": {"GET", "/v1/platform/identity", nil},
 	"account":           {"GET", "/v1/me", nil},
 	"mesh":              {"GET", "/v1/mesh", nil},
+	"probe_ports":       {"GET", "/v1/probe/ports", nil},
 	"netcheck":          {"GET", "/v1/netcheck", nil},
 	"mesh_nodes":        {"GET", "/v1/mesh/nodes", nil},
 	"routes":            {"GET", "/v1/mesh/advertise", nil},
@@ -661,6 +662,13 @@ func command(path string, args ...string) ([]byte, error) {
 }
 
 func packageVersions() object {
+	pm, err := currentPackageManager()
+	if err != nil {
+		return failure(503, "package_versions_unavailable")
+	}
+	if pm.kind == "apk" {
+		return apkPackageVersions(pm)
+	}
 	installed, err := command("/bin/opkg", "list-installed")
 	if err != nil {
 		return failure(503, "package_versions_unavailable")
@@ -687,6 +695,8 @@ func packageVersions() object {
 			}
 		}
 	}
+	packages["manager"] = pm.kind
+	packages["software_manager"] = softwareManager()
 	return success(200, packages)
 }
 
@@ -781,6 +791,8 @@ func project(op string, d object) object {
 	case "usage_mesh":
 		return object{"today": pick(asObject(d["today"]), "relay"), "month": pick(asObject(d["month"]), "relay"),
 			"daily": rows(d["daily"], "date", "relay")}
+	case "probe_ports":
+		return object{"items": rows(d["items"], "port", "hint", "bind_addrs", "mesh_probed", "mesh_reachable", "latency_ms")}
 	case "netcheck":
 		return pick(d, "nat_type", "hole_punch", "overlay_ip", "local_ip", "local_ips", "public_ip", "public_port",
 			"ipv6", "port_varies", "probe_source", "probed_at", "duration_ms", "servers_used", "detail")
@@ -804,7 +816,7 @@ func project(op string, d object) object {
 	case "routes", "routes_save":
 		return pick(d, "routes", "alias_hosts", "accept_routes", "route_excludes", "block_incoming", "advertise_exit_node", "exit_node", "alias_supported", "forwarding_supported")
 	case "mesh_services", "mesh_services_save":
-		return object{"items": rows(d["items"], "name", "proto", "port", "target", "note", "approved", "health_checked", "target_ok", "mesh_ok")}
+		return object{"items": rows(d["items"], "name", "proto", "port", "target", "note", "approved", "from_console", "checked", "health_checked", "target_ok", "mesh_ok")}
 	case "edges":
 		return object{"items": rows(d["items"], "edge_node_id", "region", "name", "base_domain", "public_addr", "healthy", "owned", "tls_passthrough"),
 			"owned_total": d["owned_total"]}

@@ -40,7 +40,6 @@
 .calabi-authorization-card > p { color: var(--ca-muted); margin: 0 0 1rem; }
 .calabi-authorization-card > .calabi-actions { margin: .8rem 0; }
 .calabi-authorization-card .calabi-card[hidden] { display: none; }
-.calabi-authorization-card .btn[aria-pressed="true"] { color: var(--ca-focus); border-color: var(--ca-focus); background: var(--ca-accent); }
 .calabi-peer { display: flex; align-items: center; gap: .65rem; min-width: 10rem; }
 .calabi-peer-name { display: flex; flex-wrap: wrap; gap: .28rem .4rem; align-items: baseline; font-weight: 600; }
 .calabi-peer small { display: block; margin-top: .2rem; color: var(--ca-muted); }
@@ -61,7 +60,66 @@
 	padding: 1.15rem 1.4rem 1.45rem;
 }
 .calabi-grid > * { min-width: 0; }
-.calabi-grid-mesh, .calabi-grid-subnets, .calabi-grid-endpoints, .calabi-grid-logs { grid-template-columns: minmax(0, 1fr); }
+.calabi-grid-mesh, .calabi-grid-tools, .calabi-grid-subnets, .calabi-grid-endpoints, .calabi-grid-logs { grid-template-columns: minmax(0, 1fr); }
+.calabi-mesh-tabs {
+	display: flex;
+	align-items: center;
+	gap: .25rem;
+	border-bottom: 1px solid var(--ca-line);
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+.calabi-workspace .calabi-mesh-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: .42rem;
+	flex: none;
+	padding: .55rem .95rem;
+	margin: 0 0 -1px;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--ca-muted);
+	font: inherit;
+	font-weight: 600;
+	line-height: 1.4;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.calabi-workspace .calabi-mesh-tab:hover { background: transparent; color: var(--ca-ink); }
+.calabi-workspace .calabi-mesh-tab:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: -2px; border-radius: 6px 6px 0 0; }
+.calabi-workspace .calabi-mesh-tab[aria-selected="true"] { background: transparent; color: var(--ca-primary); border-bottom-color: var(--ca-primary); }
+.calabi-mesh-tab-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.35rem;
+	padding: .02rem .38rem;
+	border-radius: 999px;
+	background: var(--ca-soft);
+	border: 1px solid var(--ca-line);
+	color: var(--ca-muted);
+	font-size: .74rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.calabi-mesh-tab[aria-selected="true"] .calabi-mesh-tab-count {
+	background: var(--ca-accent);
+	border-color: transparent;
+	color: var(--ca-primary);
+}
+.calabi-mesh-tabpanel { min-width: 0; }
+.calabi-mesh-tabpanel[hidden] { display: none; }
+.calabi-mesh-tabpanel > .calabi-grid-subnets {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-items: start;
+	gap: .65rem;
+	padding: 0;
+}
+.calabi-mesh-tabpanel > .calabi-grid-subnets > * { min-width: 0; }
 .calabi-grid.calabi-grid-subnets { gap: .65rem; padding: .85rem; }
 .calabi-grid-subnets .calabi-card { padding: .75rem .9rem; }
 .calabi-grid-subnets .calabi-card-header { margin-bottom: .6rem; }
@@ -69,6 +127,10 @@
 .calabi-workspace .calabi-grid-subnets textarea { display: block; height: 3.8rem; min-height: 3.8rem; resize: vertical; }
 .calabi-workspace .calabi-grid-subnets textarea::placeholder { color: var(--ca-muted); opacity: 1; }
 .calabi-subnet-toggles { display: flex; flex-wrap: wrap; gap: .35rem .9rem; margin: .55rem 0; }
+.calabi-exit-offer { margin: .55rem 0; }
+.calabi-exit-row { align-items: center; gap: .45rem .65rem; margin: 0; }
+.calabi-exit-state { display: inline-flex; align-items: center; }
+.calabi-exit-offer .calabi-feedback { margin-top: .35rem; }
 .calabi-subnet-toggle { display: inline-flex; align-items: center; gap: .45rem; padding: .18rem 0; }
 .calabi-subnet-toggle > input { flex: none; margin: 0; }
 .calabi-subnet-toggle small, .calabi-subnet-empty, .calabi-subnet-firewall p { color: var(--ca-muted); font-size: .82rem; }
@@ -310,10 +372,10 @@
 .calabi-field .calabi-feedback:not(:empty) { margin-top: .35rem; }
 .calabi-actions > .calabi-feedback { min-width: 0; }
 .calabi-feedback .calabi-notice { padding: .42rem .65rem; overflow-wrap: anywhere; }
-:is(.calabi-workspace, .calabi-dialog) .calabi-feedback .calabi-notice.danger { color: var(--ca-danger); background: var(--ca-danger-bg); }
+:is(.calabi-workspace, .calabi-dialog) .calabi-notice.danger { color: var(--ca-danger); background: var(--ca-danger-bg); }
 :is(.calabi-workspace, .calabi-dialog) .calabi-feedback .calabi-notice.success { color: var(--ca-good); background: var(--ca-good-bg); }
 :is(.calabi-workspace, .calabi-dialog) .calabi-feedback .calabi-notice.info { color: var(--ca-muted); background: var(--ca-soft); }
-.calabi-summary > .calabi-notice { margin-top: .75rem; }
+.calabi-summary > .calabi-notice { margin: .75rem 0 0; }
 .calabi-diagnostics { margin-block-start: .9rem; padding-block-start: .7rem; border-block-start: 1px solid var(--ca-line); }
 .calabi-diagnostics summary { cursor: pointer; color: var(--ca-muted); font-weight: 620; }
 .calabi-diagnostics[open] summary { margin-block-end: .6rem; }
@@ -381,29 +443,20 @@
 	min-height: 2rem;
 	margin: 0;
 	padding: .34rem .65rem;
-	border: 1px solid var(--ca-line);
 	border-radius: 7px;
-	box-shadow: none;
-	background: var(--ca-sheet);
-	color: var(--ca-ink);
 	font: inherit;
 	font-size: .83rem;
 	font-weight: 620;
-	text-shadow: none;
 }
 .calabi-card-header a.btn { display: inline-flex; align-items: center; text-decoration: none; }
-.calabi-workspace .btn:not(:disabled):hover, .calabi-dialog .btn:not(:disabled):hover { background: var(--ca-soft); border-color: var(--ca-focus); }
-.calabi-workspace .cbi-button-action, .calabi-dialog .cbi-button-action {
-	background: var(--ca-primary);
-	border-color: var(--ca-primary);
-	color: #fff;
-}
-.calabi-workspace .cbi-button-action:not(:disabled):hover, .calabi-dialog .cbi-button-action:not(:disabled):hover { background: var(--ca-primary); filter: brightness(.94); }
-.calabi-workspace .cbi-button-negative, .calabi-dialog .cbi-button-negative { color: var(--ca-danger); }
-.calabi-workspace .btn:disabled, .calabi-dialog .btn:disabled { opacity: .52; cursor: not-allowed; }
+/* LuCI's active theme owns button colors, borders and hover states. */
+.calabi-authorization-card .btn[aria-pressed="true"],
+.calabi-endpoint-modal-body .btn[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: 2px; }
+.calabi-workspace .btn:disabled, .calabi-dialog .btn:disabled { cursor: not-allowed; }
 .calabi-disabled-action { cursor: not-allowed; }
 .calabi-disabled-action > button:disabled { pointer-events: none; }
-.calabi-workspace :focus-visible, .calabi-dialog :focus-visible { outline: 2px solid var(--ca-focus); outline-offset: 2px; }
+.calabi-workspace :is(input, select, textarea):focus-visible,
+.calabi-dialog :is(input, select, textarea):focus-visible { outline: 2px solid var(--ca-focus); outline-offset: 2px; }
 .calabi-dialog .calabi-actions:last-child { justify-content: flex-end; padding-top: .75rem; border-top: 1px solid var(--ca-line); }
 .calabi-edit-probe { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .calabi-edit-probe [role="status"]:empty { display: none; }
@@ -414,7 +467,6 @@
 .calabi-endpoint-modal { min-width: 0; }
 .calabi-endpoint-modal-body { max-height: 60vh; overflow: auto; padding: .15rem .25rem .7rem; }
 .calabi-endpoint-modal-body > .calabi-actions:first-child { margin-bottom: .6rem; }
-.calabi-endpoint-modal-body .btn[aria-pressed="true"] { color: var(--ca-focus); border-color: var(--ca-focus); background: var(--ca-accent); }
 .calabi-access-section { padding: .7rem 0; border-bottom: 1px solid var(--ca-line); }
 .calabi-access-section h4 { margin: 0 0 .5rem; padding: 0; background: transparent; color: var(--ca-ink); box-shadow: none; }
 .calabi-access-modal { width: min(29.5rem, calc(100vw - 3.5rem)); }
@@ -531,7 +583,8 @@
 .calabi-peer-table td:nth-child(2) { white-space: nowrap; }
 
 @media (min-width: 1180px) {
-	.calabi-grid.calabi-grid-subnets {
+	.calabi-grid.calabi-grid-subnets,
+	.calabi-mesh-tabpanel > .calabi-grid-subnets {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
 		grid-template-rows: auto 1fr auto;
 		grid-template-areas: "receive offer" "egress offer" "actions actions";

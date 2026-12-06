@@ -341,7 +341,11 @@ function automaticUpdates(result, allowed) {
 }
 
 function updateSettings(versions, canViewPackages, canRefreshPackages, policy, canChangePolicy) {
-	const packageURL = L.url('admin', 'system', 'opkg') + '?query=calabi';
+	const modern = value(versions).software_manager === 'package-manager';
+	const accessIndex = modern ? 1 : 0;
+	canViewPackages = Array.isArray(canViewPackages) ? canViewPackages[accessIndex] : canViewPackages;
+	canRefreshPackages = Array.isArray(canRefreshPackages) ? canRefreshPackages[accessIndex] : canRefreshPackages;
+	const packageURL = L.url('admin', 'system', modern ? 'package-manager' : 'opkg') + '?query=calabi';
 	const listing = E('div');
 	const feedback = E('p', { class: 'calabi-setting-feedback', role: 'status' });
 	const openPackages = () => E('a', { class: 'btn', href: packageURL }, [_('Open software manager')]);
@@ -367,7 +371,8 @@ function updateSettings(versions, canViewPackages, canRefreshPackages, policy, c
 		checkButton.disabled = true;
 		feedback.textContent = _('Refreshing software sources…');
 		try {
-			const result = await fs.exec_direct('/usr/libexec/opkg-call', ['update', '--'], 'json');
+			const result = await fs.exec_direct(modern ? '/usr/libexec/package-manager-call' : '/usr/libexec/opkg-call',
+				modern ? ['update'] : ['update', '--'], 'json');
 			if (result?.code !== 0 || /signature check failed/i.test((result.stdout || '') + (result.stderr || '')))
 				throw new Error('package list refresh failed');
 			display(await read('package_versions'), true);
@@ -387,6 +392,25 @@ function updateSettings(versions, canViewPackages, canRefreshPackages, policy, c
 function identityPanels(identity, platform, onJoin) {
 	const info = value(identity), p = value(platform), standalone = info.mode === 'self_hosted';
 	const output = [];
+	const joined = standalone && Boolean(info.mesh?.server);
+	let currentServer;
+	if (joined) {
+		const states = {
+			connected: [_('Connected'), 'good'],
+			connecting: [_('Connecting')],
+			paused: [_('Paused')],
+			off: [_('Mesh is off')],
+			cert_changed: [_('Certificate needs confirmation'), 'warn'],
+			needs_invite: [_('New invitation required'), 'warn'],
+			awaiting_approval: [_('Waiting for approval'), 'warn'],
+			disabled: [_('Disabled'), 'danger']
+		};
+		currentServer = section(_('Current self-hosted server'), [metrics([
+			[_('Server address'), info.mesh.server],
+			[_('Mesh status'), status(...(states[info.mesh.state] || [_('Unknown')]))]
+		])]);
+		output.push(currentServer);
+	}
 	if (!writable() || !identity.ok)
 		return output;
 	const secure = window.location.protocol === 'https:';
@@ -417,17 +441,16 @@ function identityPanels(identity, platform, onJoin) {
 	} else if (!standalone && !platform.ok) {
 		output.push(notice(_('Update the Calabi core to configure platform identity in LuCI.')));
 	}
-	if (!secure && info.can_join && (!p.configured || standalone))
-		output.push(section(_('Connect to a self-hosted server'), [credentialNotice()]));
-	if (secure && info.can_join && (!p.configured || standalone)) {
+	function joinForm() {
+		if (!secure) return [credentialNotice()];
 		const link = text('', 'password');
 		const server = text('', 'text', 'server.example.com:7012');
 		const key = text('', 'password');
-		output.push(section(_('Connect to a self-hosted server'), [
+		return [
 			field(_('Invitation link'), link),
 			field(_('Server address'), server, _('For manual setup, enter the server and join key.')),
 			field(_('Join key'), key),
-			action(_('Join'), async report => {
+			action(joined ? _('Replace server') : _('Join'), async report => {
 				if (!https(report)) return;
 				const mesh = link.value.trim() ? { link: link.value.trim() } :
 					{ server: server.value.trim(), key: key.value.trim() };
@@ -436,7 +459,7 @@ function identityPanels(identity, platform, onJoin) {
 					return;
 				}
 				link.value = key.value = '';
-				if (standalone && !window.confirm(_('Replace the self-hosted connection?'))) return;
+				if (joined && !window.confirm(_('Replace the self-hosted connection?'))) return;
 				let r = await write('join', { mesh, replace: standalone });
 				if (r?.code === 'untrusted' && r.pin && fingerprintDialog(r.pin)) {
 					mesh.pin = r.pin;
@@ -448,7 +471,15 @@ function identityPanels(identity, platform, onJoin) {
 					else setTimeout(() => window.location.reload(), 1200);
 				} else report(explain(r), 'danger');
 			}, 'cbi-button-action')
-		]));
+		];
+	}
+	if (info.can_join && (!p.configured || standalone)) {
+		if (joined)
+			currentServer.append(E('details', { class: 'calabi-diagnostics' }, [
+				E('summary', {}, [_('Replace server')]), ...joinForm()
+			]));
+		else
+			output.push(section(_('Connect to a self-hosted server'), joinForm()));
 	}
 	if (standalone && info.mesh?.cert_presented) {
 		output.push(section(_('Coordinator certificate'), [
@@ -495,7 +526,7 @@ function privateEndpoint(endpoint) {
 	return a === 10 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168;
 }
 
-function peerTable(peers, nodes) {
+function peerTable(peers, nodes, standalone = false) {
 	const presence = new Map(nodes.map(node => [node.overlay, node]));
 	const enriched = peers.map(peer => {
 		const ip = peerOverlay(peer);
@@ -507,7 +538,7 @@ function peerTable(peers, nodes) {
 		const presenceKnown = typeof node?.online === 'boolean';
 		const scope = peer.path === 'direct' ? privateEndpoint(peer.endpoint) : null;
 		const link = peer.path === 'direct' ? [_('Direct'), scope === true ? _('LAN') : scope === false ? _('Public network') : ''].filter(Boolean).join(' · ') :
-			peer.path === 'relay' ? (peer.relay_region ? (peer.relay_region.startsWith('self-') ? _('Self-hosted relay') : _('Platform relay')) : _('Relay')) : '';
+			peer.path === 'relay' ? (standalone || !peer.relay_region ? _('Relay') : (peer.relay_region.startsWith('self-') ? _('Self-hosted relay') : _('Platform relay'))) : '';
 		const rtt = peer.path === 'direct' ? peer.rtt_micros : peer.relay_rtt_micros;
 		const delay = link && rtt > 0 ? ' · ' + (rtt / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' ms' : '';
 		const team = [os, node?.owner].filter(Boolean).join(' · ');
@@ -536,56 +567,104 @@ function peerTable(peers, nodes) {
 	return list;
 }
 
-function meshPage(initial, services, platform) {
+function meshStatusInfo(m, identityData, standalone) {
+	const coordState = standalone ? identityData?.mesh?.state : '';
+	if (coordState === 'disabled')
+		return { label: _('Disabled'), tone: 'danger', note: _('The device or key is disabled.'), blocked: true };
+	if (coordState === 'needs_invite')
+		return { label: _('New invitation required'), tone: 'warn', note: '', blocked: true };
+	if (coordState === 'cert_changed')
+		return { label: _('Certificate needs confirmation'), tone: 'warn', note: '', blocked: true };
+	if (coordState === 'awaiting_approval')
+		return { label: _('Waiting for approval'), tone: 'warn', note: '', blocked: true };
+	if (m.up)
+		return { label: _('Connected'), tone: 'good', note: '', blocked: false };
+	if (m.enrollment_error === 'device_limit')
+		return { label: _('Device limit reached'), tone: 'warn', note: '', blocked: false };
+	if (m.paused)
+		return { label: _('Paused'), tone: 'warn', note: '', blocked: false };
+	if (m.enabled)
+		return { label: _('Connecting'), tone: 'warn', note: '', blocked: false };
+	return { label: _('Disconnected'), tone: 'warn', note: '', blocked: false };
+}
+
+function meshPage(initial, services, platform, standalone = false, initialNodes = null, initialIdentity = null, routes = null, firewall = null, initialTab = '') {
 	const svc = value(services).items || [];
 	const statusPanel = E('div', { class: 'calabi-mesh-live', 'aria-live': 'polite' });
 	const peersPanel = E('div');
 	let lastStatus, lastPeers, refreshing;
-	let presence = [], presenceTime = 0, presenceChecked = 0;
+	let currentIdentity = initialIdentity;
+	let presence = initialNodes?.ok ? (value(initialNodes).items || []) : [];
+	let presenceTime = initialNodes?.ok ? Date.now() : 0;
+	let presenceChecked = presenceTime;
+	const peersBadge = E('span', { class: 'calabi-mesh-tab-count' });
+	const servicesBadge = E('span', { class: 'calabi-mesh-tab-count' }, [String(svc.length)]);
+	const subnetsBadge = E('span', { class: 'calabi-mesh-tab-count' });
+	let subnetsCtrl = null;
 
 	function canReadPresence(m) {
-		return platform && m.up && (!platform.org_id || !m.org_id || platform.org_id === m.org_id);
+		if (!m.up) return false;
+		if (standalone) return true;
+		return Boolean(platform && (!platform.org_id || !m.org_id || platform.org_id === m.org_id));
 	}
 
-	function update(mesh) {
+	function update(mesh, identity = currentIdentity) {
+		currentIdentity = identity;
 		const m = value(mesh);
-		const state = m.up ? _('Connected') : m.enrollment_error === 'device_limit' ? _('Device limit reached') :
-			m.paused ? _('Paused') : m.enabled ? _('Connecting') : _('Disconnected');
-		const current = JSON.stringify([mesh.ok, mesh.status, mesh.code, state, m.up, m.paused, m.enabled, m.name, m.overlay]);
+		const info = meshStatusInfo(m, value(identity), standalone);
+		if (info.blocked) {
+			presence = [];
+			presenceTime = 0;
+			presenceChecked = 0;
+		}
+		const current = JSON.stringify([mesh.ok, mesh.status, mesh.code, info.label, info.tone, info.note, m.up, m.paused, m.enabled, m.name, m.overlay]);
 		if (current !== lastStatus) {
 			lastStatus = current;
 			statusPanel.replaceChildren(section(_('Mesh status'), [
 				mesh.ok ? metrics([
-					[_('State'), status(state, m.up ? 'good' : 'warn')],
+					[_('State'), status(info.label, info.tone)],
 					[_('Device'), m.name], [_('Overlay address'), m.overlay]
-				]) : notice(explain(mesh))
-			], { summary: true, actions: actions(
+				]) : notice(explain(mesh)),
+				mesh.ok && info.note ? notice(info.note, info.tone === 'danger' ? 'danger' : 'warning') : ''
+			].filter(Boolean), { summary: true, actions: actions(
 				action(_('Enable mesh'), report => change('mesh_up', report), 'cbi-button-action', mesh.ok && (!m.enabled || m.paused)),
 				action(_('Pause mesh'), report => change('mesh_down', report), '', m.enabled && !m.paused))
 			}));
 		}
-		const peers = m.peers || [], nodes = canReadPresence(m) && Date.now() - presenceTime < 15000 ? presence : [];
-		const revision = JSON.stringify([peers, nodes, mesh.ok]);
+		const peers = info.blocked ? [] : (m.peers || []);
+		peersBadge.textContent = String(peers.length);
+		const nodes = !info.blocked && canReadPresence(m) && Date.now() - presenceTime < 15000 ? presence : [];
+		const revision = JSON.stringify([peers, nodes, mesh.ok, info.blocked]);
 		if (revision !== lastPeers && !peersPanel.matches(':focus-within')) {
 			lastPeers = revision;
-			peersPanel.replaceChildren(section(_('Peers'), [mesh.ok ? peerTable(peers, nodes) : notice(explain(mesh))]));
+			peersPanel.replaceChildren(section(_('Peers'), [mesh.ok ? peerTable(peers, nodes, standalone) : notice(explain(mesh))]));
+		}
+		if (subnetsCtrl) {
+			subnetsCtrl.updateStatus(mesh, identity);
 		}
 	}
 
+	let servicesChecked = Date.now();
 	function refresh() {
 		if (refreshing) return refreshing;
 		refreshing = (async () => {
-			const mesh = await read('mesh');
+			const [mesh, identity] = standalone ? await Promise.all([read('mesh'), read('identity')]) : [await read('mesh'), currentIdentity];
 			const m = value(mesh);
-			update(mesh);
-			if (canReadPresence(m) && Date.now() - presenceChecked >= 6000) {
+			const info = meshStatusInfo(m, value(identity), standalone);
+			update(mesh, identity);
+			if (!info.blocked && canReadPresence(m) && Date.now() - presenceChecked >= 6000) {
 				presenceChecked = Date.now();
 				const nodes = await read('mesh_nodes');
 				if (nodes.ok) {
 					presence = value(nodes).items || [];
 					presenceTime = Date.now();
-					update(mesh);
+					update(mesh, identity);
 				}
+			}
+			if (Date.now() - servicesChecked >= 6000) {
+				servicesChecked = Date.now();
+				const nextSvc = await read('mesh_services');
+				if (nextSvc.ok) renderServices(nextSvc);
 			}
 		})().finally(() => { refreshing = null; });
 		return refreshing;
@@ -597,22 +676,179 @@ function meshPage(initial, services, platform) {
 		await refresh();
 	}
 
-	update(initial);
-	poll.add(() => document.hidden ? null : refresh(), 3);
-	const records = svc.map(s => [s.name, s.proto, String(s.port), s.target, s.approved ? _('Approved') : _('Pending'),
-		s.health_checked ? (s.target_ok ? _('Reachable') : _('Unreachable')) : '—',
-		action(_('Remove'), report => save(report, 'mesh_services_save', { items: svc.filter(row => row !== s) }), 'cbi-button-negative')]);
-	return [
-		statusPanel, netcheck.card(() => read('netcheck'), explain, section, metrics, notice), peersPanel,
-		section(_('Mesh services'), [services.ok ? table([_('Name'), _('Protocol'), _('Port'), _('Target'), _('Approval'), _('Health'), _('Actions')], records) : notice(explain(services))],
-			{ actions: action(_('Declare mesh service'), () => {
-				const name = text(), proto = select([['tcp', 'TCP'], ['udp', 'UDP']]), port = text('', 'number'), target = text('', 'text', '127.0.0.1:8080'), note = text();
-				modal(_('Declare mesh service'), [field(_('Name'), name), field(_('Protocol'), proto),
-					field(_('Port'), port), field(_('Target'), target), field(_('Note'), note)],
-				report => save(report, 'mesh_services_save', { items: [...svc, { name: name.value, proto: proto.value,
-					port: Number(port.value), target: target.value, note: note.value }] }, '', true));
-			}, 'cbi-button-action', services.ok) })
+	let currentServices = services;
+	let lastServices = '';
+	const servicesPanel = E('div');
+	function renderServices(nextServices) {
+		currentServices = nextServices;
+		const list = value(nextServices).items || [];
+		servicesBadge.textContent = String(list.length);
+		const revision = JSON.stringify([nextServices.ok, list]);
+		if (revision === lastServices && servicesPanel.childNodes.length) return;
+		lastServices = revision;
+		const localOnly = list.filter(row => !row.from_console);
+		const records = list.map(s => {
+			const checked = Boolean(s.health_checked || s.checked);
+			const approved = Boolean(s.approved || s.from_console);
+			const healthText = !checked ? '—' : (s.target_ok ? _('Reachable') : _('Unreachable'));
+			const endpointParts = [E('span', {}, [`${s.port}/${s.proto}`])];
+			if (s.target && s.target !== `127.0.0.1:${s.port}`) {
+				endpointParts.push(E('span', { class: 'calabi-muted' }, [` → ${s.target}`]));
+			}
+			return [
+				s.name,
+				E('span', {}, endpointParts),
+				status(approved ? _('Approved') : _('Pending'), approved ? 'good' : 'warn'),
+				healthText,
+				s.from_console
+					? E('span', { class: 'calabi-muted' }, ['—'])
+					: action(_('Remove'), report => save(report, 'mesh_services_save', { items: localOnly.filter(row => row !== s) }), 'cbi-button-negative')
+			];
+		});
+		servicesPanel.replaceChildren(section(_('Mesh services'),
+			[nextServices.ok ? table([_('Name'), _('Port'), _('Approval'), _('Health'), _('Actions')], records) : notice(explain(nextServices))],
+			{ actions: action(_('Declare mesh service'), () => declareService(), 'cbi-button-action', nextServices.ok) }));
+	}
+	function declareService(portValue = '', hint = '') {
+		const list = (value(currentServices).items || []).filter(row => !row.from_console);
+		const name = text(hint), proto = select([['tcp', 'TCP'], ['udp', 'UDP']]), port = text(portValue, 'number'), note = text();
+		modal(_('Declare mesh service'), [field(_('Name'), name), field(_('Protocol'), proto),
+			field(_('Port'), port), field(_('Note'), note)],
+		report => save(report, 'mesh_services_save', { items: [...list, { name: name.value, proto: proto.value,
+			port: Number(port.value), note: note.value }] }, '', true));
+	}
+	const scanned = scanPrefill();
+	renderServices(services);
+	const servicesSection = servicesPanel;
+
+	const hasSubnets = Boolean(routes || firewall);
+	const subnetsPanelBody = E('div', { class: 'calabi-grid-subnets' });
+	if (hasSubnets) {
+		subnetsCtrl = createSubnetsController(initial, routes || { ok: false, status: 503 }, firewall || { ok: false, status: 503 }, {
+			standalone,
+			identity: initialIdentity,
+			externalPoll: true,
+			onCountChange: count => { subnetsBadge.textContent = String(count); },
+			onSaved: () => refresh()
+		});
+		subnetsPanelBody.append(...subnetsCtrl.elements);
+	}
+
+	const tabs = [
+		{ id: 'peers', label: _('Peers'), badge: peersBadge, content: peersPanel },
+		{ id: 'services', label: _('Mesh services'), badge: servicesBadge, content: servicesSection },
+		...(hasSubnets ? [{ id: 'subnets', label: _('Mesh settings'), badge: subnetsBadge, content: subnetsPanelBody }] : [])
 	];
+	let urlTab = '';
+	try { urlTab = new URL(location.href).searchParams.get('tab') || ''; } catch (e) {}
+	let activeTab = scanned ? 'services' : (initialTab || urlTab || 'peers');
+	if (!tabs.some(t => t.id === activeTab)) activeTab = 'peers';
+
+	const tabButtons = [];
+	const tabPanels = [];
+	function selectTab(id, syncUrl = true) {
+		activeTab = id;
+		tabs.forEach((tab, idx) => {
+			const active = tab.id === id;
+			tabButtons[idx].setAttribute('aria-selected', active ? 'true' : 'false');
+			tabButtons[idx].setAttribute('tabindex', active ? '0' : '-1');
+			tabPanels[idx].hidden = !active;
+		});
+		if (syncUrl && typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+			try {
+				const u = new URL(location.href);
+				if (id === 'peers') u.searchParams.delete('tab');
+				else u.searchParams.set('tab', id);
+				history.replaceState(history.state, '', u);
+			} catch (e) {}
+		}
+	}
+
+	tabs.forEach((tab, idx) => {
+		const btn = E('button', {
+			type: 'button',
+			role: 'tab',
+			id: 'calabi-mesh-tab-' + tab.id,
+			class: 'calabi-mesh-tab',
+			'aria-controls': 'calabi-mesh-panel-' + tab.id,
+			'aria-selected': tab.id === activeTab ? 'true' : 'false',
+			tabindex: tab.id === activeTab ? '0' : '-1'
+		}, [tab.label, tab.badge]);
+		btn.addEventListener('click', () => selectTab(tab.id));
+		btn.addEventListener('keydown', event => {
+			let next = -1;
+			if (event.key === 'ArrowRight') next = (idx + 1) % tabs.length;
+			else if (event.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
+			else if (event.key === 'Home') next = 0;
+			else if (event.key === 'End') next = tabs.length - 1;
+			if (next >= 0) {
+				event.preventDefault();
+				selectTab(tabs[next].id);
+				tabButtons[next].focus();
+			}
+		});
+		const panel = E('div', {
+			role: 'tabpanel',
+			id: 'calabi-mesh-panel-' + tab.id,
+			class: 'calabi-mesh-tabpanel',
+			'aria-labelledby': 'calabi-mesh-tab-' + tab.id
+		}, [tab.content]);
+		panel.hidden = tab.id !== activeTab;
+		tabButtons.push(btn);
+		tabPanels.push(panel);
+	});
+	const tabBar = E('div', { class: 'calabi-mesh-tabs', role: 'tablist', 'aria-label': _('Mesh') }, tabButtons);
+
+	if (scanned && writable() && services.ok) requestAnimationFrame(() => declareService(scanned.port, scanned.hint));
+	update(initial, initialIdentity);
+	poll.add(() => document.hidden ? null : refresh(), 3);
+	return [statusPanel, tabBar, ...tabPanels];
+}
+
+function scanPrefill() {
+	const url = new URL(location.href);
+	const port = url.searchParams.get('prefill_port');
+	if (!/^[0-9]{1,5}$/.test(port) || +port < 1 || +port > 65535) return null;
+	const hint = (url.searchParams.get('hint') || '').slice(0, 64);
+	url.searchParams.delete('prefill_port');
+	url.searchParams.delete('hint');
+	history.replaceState(history.state, '', url);
+	return { port, hint };
+}
+
+function toolsPage() {
+	const result = E('div', { 'aria-live': 'polite' });
+	const scan = E('button', { type: 'button', class: 'btn cbi-button-action' }, [_('Scan ports')]);
+	scan.addEventListener('click', async () => {
+		if (scan.disabled) return;
+		scan.disabled = true;
+		result.replaceChildren(notice(_('Scanning local ports…'), 'info'));
+		try {
+			const response = await read('probe_ports');
+			if (!response?.ok) {
+				result.replaceChildren(notice(explain(response), 'warning'));
+				return;
+			}
+			const records = response.data.items.map(row => {
+				const open = tab => {
+					const url = new URL(L.url('admin', 'services', 'calabi', tab), location.href);
+					url.searchParams.set('prefill_port', row.port);
+					if (tab === 'mesh' && row.hint) url.searchParams.set('hint', row.hint);
+					location.assign(url);
+				};
+				return [String(row.port), (row.bind_addrs || []).join(' · '), row.hint,
+					row.mesh_probed ? (row.mesh_reachable ? _('Reachable') : _('Unreachable')) : _('Not tested'),
+					row.latency_ms == null ? '—' : row.latency_ms + ' ms',
+					actions(action(_('Create endpoint'), () => open('endpoints')), action(_('Declare mesh service'), () => open('mesh')))];
+			});
+			result.replaceChildren(records.length ? table([_('Port'), _('Bind addresses'), _('Service'), _('Mesh reachability'), _('Latency'), _('Actions')], records) : notice(_('No listening TCP ports found.'), 'info'));
+			scan.textContent = _('Scan again');
+		} catch (e) {
+			result.replaceChildren(notice(_('Port scan failed. Try again.'), 'warning'));
+		} finally { scan.disabled = false; }
+	});
+	return [netcheck.card(() => read('netcheck'), explain, section, metrics, notice),
+		section(_('Local listening port scan'), [result], { actions: scan })];
 }
 
 function subnetToggle(label, input, device) {
@@ -635,9 +871,11 @@ function ipv4Prefix(input, minimumBits) {
 	return { address, mask, cidr };
 }
 
-function subnetsPage(mesh, routes, firewall) {
+function createSubnetsController(mesh, routes, firewall, options = {}) {
 	const d = value(routes), fw = value(firewall);
-	let meshStatus = mesh, lastNetmap, revision, refreshing, statusGeneration = 0, reconnectUntil = 0;
+	const standalone = Boolean(options.standalone);
+	const externalPoll = Boolean(options.externalPoll);
+	let meshStatus = mesh, identityStatus = options.identity || null, lastNetmap, revision, refreshing, statusGeneration = 0, reconnectUntil = 0;
 	const excludes = lines(d.route_excludes);
 	const subnetInput = text('', 'text', '192.168.11.0/24');
 	const aliasInput = text('', 'text', '192.168.11.2');
@@ -654,17 +892,21 @@ function subnetsPage(mesh, routes, firewall) {
 	const canRequestAlias = canEditRoutes && hasAliasAPI && d.alias_supported !== false;
 	let declared = new Set(d.routes || []);
 	let requested = new Set(d.alias_hosts || []);
+	let declaredExit = Boolean(d.advertise_exit_node);
+	let exitPublishedBefore = false;
 	const subnets = new Set(declared), aliases = new Set(requested);
 	const subnetList = E('div');
 	const aliasList = E('div');
+	const exitStateBadge = E('span', { class: 'calabi-exit-state' });
 	const pending = E('p', { class: 'calabi-subnet-empty', role: 'status' });
-	const subnetFeedback = feedbackArea(), aliasFeedback = feedbackArea();
+	const subnetFeedback = feedbackArea(), aliasFeedback = feedbackArea(), exitFeedback = feedbackArea();
 	const saveFeedback = feedbackArea(), firewallFeedback = feedbackArea(), syncFeedback = feedbackArea();
 	const publishedBefore = new Set();
 	subnetInput.disabled = !canEditRoutes;
 	aliasInput.disabled = !canRequestAlias;
 	for (const input of [shield, accept, excludes, advertiseExit, exit])
 		input.disabled = !canEditRoutes;
+	advertiseExit.addEventListener('change', () => renderOffers());
 	for (const [, input] of choices)
 		input.disabled = !firewall.ok || !writable();
 
@@ -676,21 +918,27 @@ function subnetsPage(mesh, routes, firewall) {
 		});
 	}
 
-	function connectionStatus(result) {
+	function connectionStatus(result, identityResult = identityStatus) {
 		const m = value(result);
-		if (!result.ok) return _('Mesh status unavailable');
-		if (m.paused) return _('Paused');
-		if (!m.up) return Date.now() < reconnectUntil ? _('Reconnecting to the mesh') : _('Disconnected');
-		return m.netmap_seen ? null : _('Synchronizing approvals');
+		if (!result.ok) return { text: _('Mesh status unavailable'), style: 'info', blocked: false };
+		const info = meshStatusInfo(m, value(identityResult), standalone);
+		if (info.blocked)
+			return { text: info.note || info.label, style: info.tone === 'danger' ? 'danger' : 'warning', blocked: true, label: info.label, tone: info.tone };
+		if (m.paused) return { text: _('Paused'), style: 'info', blocked: false };
+		if (!m.up) return { text: Date.now() < reconnectUntil ? _('Reconnecting to the mesh') : _('Disconnected'), style: 'info', blocked: false };
+		return m.netmap_seen ? null : { text: _('Synchronizing approvals'), style: 'info', blocked: false };
 	}
 
 	function renderOffers(changedMessage) {
-		const unavailable = connectionStatus(meshStatus);
+		const conn = connectionStatus(meshStatus, identityStatus);
 		const m = lastNetmap?.mesh || {};
 		const published = new Set(m.published_routes || []);
 		const mappings = new Map(m.aliases?.map(a => [a.real, a.alias]));
-		const syncMessage = unavailable && lastNetmap ? unavailable + ' · ' + _('Showing the last synchronized results.') : unavailable;
-		syncFeedback.show(routes.ok ? syncMessage : null, 'info');
+		const syncMessage = conn?.blocked ? conn.text :
+			(conn && lastNetmap ? conn.text + ' · ' + _('Showing the last synchronized results.') : conn?.text || null);
+		syncFeedback.show(routes.ok ? syncMessage : null, conn?.style || 'info');
+		if (typeof options.onCountChange === 'function')
+			options.onCountChange(subnets.size);
 		const remove = (label, removeEntry) => {
 			const button = action(_('Delete'), removeEntry, 'cbi-button-remove', canEditRoutes);
 			button.setAttribute('aria-label', _('Delete') + ' ' + label);
@@ -698,10 +946,11 @@ function subnetsPage(mesh, routes, firewall) {
 		};
 		const rows = [...subnets].map(cidr => [
 			cidr,
-			!declared.has(cidr) ? status(_('Pending save')) : lastNetmap?.subnets.has(cidr) ?
-				(published.has(cidr) ? status(_('Published'), 'good') :
-					status(publishedBefore.has(cidr) ? _('Not published') : _('Awaiting approval'), 'warn')) : null,
-			declared.has(cidr) && lastNetmap?.subnets.has(cidr) ? mappings.get(cidr) : null,
+			!declared.has(cidr) ? status(_('Pending save')) : conn?.blocked ? status(conn.label, conn.tone) :
+				lastNetmap?.subnets.has(cidr) ?
+					(published.has(cidr) ? status(_('Published'), 'good') :
+						status(publishedBefore.has(cidr) ? _('Not published') : _('Awaiting approval'), 'warn')) : null,
+			declared.has(cidr) && !conn?.blocked && lastNetmap?.subnets.has(cidr) ? mappings.get(cidr) : null,
 			remove(cidr, () => {
 				subnets.delete(cidr);
 				publishedBefore.delete(cidr);
@@ -712,9 +961,9 @@ function subnetsPage(mesh, routes, firewall) {
 			})
 		]);
 		const hostRows = [...aliases].map(host => {
-			const known = requested.has(host) && lastNetmap?.aliases.has(host);
+			const known = !conn?.blocked && requested.has(host) && lastNetmap?.aliases.has(host);
 			const alias = known ? mappings.get(host) : null;
-			const waiting = !requested.has(host) ? status(_('Pending save')) : known ?
+			const waiting = !requested.has(host) ? status(_('Pending save')) : conn?.blocked ? status(conn.label, conn.tone) : known ?
 				status((m.unaliased_routes || []).includes(host) ? _('Alias unavailable') : _('Awaiting approval'), 'warn') : null;
 			return [host.split('/')[0], alias || waiting, remove(host, () => {
 				aliases.delete(host);
@@ -724,24 +973,62 @@ function subnetsPage(mesh, routes, firewall) {
 		});
 		subnetList.replaceChildren(table([_('Subnet'), _('State'), _('Alias'), _('Actions')], rows));
 		aliasList.replaceChildren(table([_('Local address'), _('Alias'), _('Actions')], hostRows));
+
+		// Exit node offer approval state
+		const exitPublished = published.has('0.0.0.0/0') || published.has('::/0');
+		if (advertiseExit.checked !== declaredExit) {
+			exitStateBadge.replaceChildren(status(_('Pending save')));
+			exitFeedback.show(advertiseExit.checked
+				? _('Save subnet settings to request exit node authorization. An administrator must approve it before peers can route internet traffic through this device.')
+				: _('Save subnet settings to stop offering this device as an exit node.'), 'info');
+		} else if (!declaredExit) {
+			exitStateBadge.replaceChildren();
+			exitFeedback.show(null);
+		} else if (conn?.blocked) {
+			exitStateBadge.replaceChildren(status(conn.label, conn.tone));
+			exitFeedback.show(null);
+		} else if (lastNetmap?.exit) {
+			if (exitPublished) {
+				exitStateBadge.replaceChildren(status(_('Published'), 'good'));
+				exitFeedback.show(_('Approved by an administrator. Peers can route internet traffic through this device.'), 'success');
+			} else if (exitPublishedBefore) {
+				exitStateBadge.replaceChildren(status(_('Not published'), 'warn'));
+				exitFeedback.show(_('Exit node authorization is not active. An administrator must approve it again before peers can route internet traffic through this device.'), 'warning');
+			} else {
+				exitStateBadge.replaceChildren(status(_('Awaiting approval'), 'warn'));
+				exitFeedback.show(standalone
+					? _('Awaiting administrator approval in Calabi Manager (Mesh → Devices) before peers can use this device as an exit node.')
+					: _('Awaiting administrator approval in the console (Mesh → Devices) before peers can use this device as an exit node.'), 'warning');
+			}
+		} else {
+			exitStateBadge.replaceChildren();
+			exitFeedback.show(null);
+		}
+
 		if (changedMessage)
 			pending.textContent = changedMessage;
 		else if (!pending.textContent)
 			pending.textContent = _('Save subnet settings to apply additions and deletions.');
 	}
 
-	function updateStatus(next) {
+	function updateStatus(next, nextIdentity = identityStatus) {
+		identityStatus = nextIdentity;
 		const m = value(next);
-		const unavailable = connectionStatus(next);
-		const key = JSON.stringify([unavailable, m.published_routes, m.aliases, m.unaliased_routes]);
+		const conn = connectionStatus(next, nextIdentity);
+		const key = JSON.stringify([conn, m.published_routes, m.aliases, m.unaliased_routes]);
 		if (key === revision || subnetList.matches(':focus-within') || aliasList.matches(':focus-within'))
 			return;
 		revision = key;
 		meshStatus = next;
-		if (!unavailable) {
+		if (conn?.blocked) {
+			lastNetmap = null;
+		} else if (!conn) {
 			reconnectUntil = 0;
-			lastNetmap = { mesh: m, subnets: new Set(declared), aliases: new Set(requested) };
-			(m.published_routes || []).forEach(cidr => publishedBefore.add(cidr));
+			lastNetmap = { mesh: m, subnets: new Set(declared), aliases: new Set(requested), exit: declaredExit };
+			(m.published_routes || []).forEach(cidr => {
+				publishedBefore.add(cidr);
+				if (cidr === '0.0.0.0/0' || cidr === '::/0') exitPublishedBefore = true;
+			});
 		}
 		renderOffers();
 	}
@@ -750,9 +1037,9 @@ function subnetsPage(mesh, routes, firewall) {
 		const generation = statusGeneration;
 		if (refreshing?.generation === generation)
 			return refreshing.result;
-		const result = read('mesh').then(next => {
+		const result = (standalone ? Promise.all([read('mesh'), read('identity')]) : read('mesh').then(m => [m, identityStatus])).then(([next, nextIdentity]) => {
 			if (statusGeneration === generation)
-				updateStatus(next);
+				updateStatus(next, nextIdentity);
 		}).finally(() => {
 			if (refreshing?.result === result)
 				refreshing = null;
@@ -796,15 +1083,15 @@ function subnetsPage(mesh, routes, firewall) {
 			}
 		});
 	}
-	updateStatus(mesh);
-	if (routes.ok) {
+	updateStatus(mesh, identityStatus);
+	if (!externalPoll && routes.ok) {
 		const refreshOpen = () => {
 			if (!subnetList.isConnected) return poll.remove(refreshOpen);
 			if (!document.hidden) return refreshStatus();
 		};
 		poll.add(refreshOpen, 3);
 	}
-	return [
+	const elements = [
 		section(_('Receive on this device'), [
 			routes.ok ? '' : notice(explain(routes)),
 			E('div', { class: 'calabi-subnet-toggles' }, [
@@ -822,7 +1109,13 @@ function subnetsPage(mesh, routes, firewall) {
 					_('Enter the IPv4 address of one host in a subnet above, add it, then save. An administrator approves the request.'), addAlias, aliasFeedback.element),
 			hasAliasAPI ? aliasList : '',
 			routes.ok ? pending : '',
-			E('div', { class: 'calabi-subnet-toggles' }, [subnetToggle(_('Offer this device as an exit node'), advertiseExit)]),
+			E('div', { class: 'calabi-exit-offer' }, [
+				E('div', { class: 'calabi-subnet-toggles calabi-exit-row' }, [
+					subnetToggle(_('Offer this device as an exit node'), advertiseExit),
+					exitStateBadge
+				]),
+				exitFeedback.element
+			]),
 			E('div', { class: 'calabi-subnet-firewall' }, [
 				E('h4', {}, [_('OpenWrt firewall')]),
 				firewall.ok && !fw.fw4_available ? notice(_('The Calabi fw4 rules are not loaded.')) : '',
@@ -849,6 +1142,8 @@ function subnetsPage(mesh, routes, firewall) {
 				if (!result?.ok) { report(explain(result), 'danger'); return; }
 				declared = new Set(sentSubnets);
 				requested = new Set(sentAliases);
+				declaredExit = advertiseExit.checked;
+				if (!declaredExit) exitPublishedBefore = false;
 				statusGeneration++;
 				revision = undefined;
 				reconnectUntil = Date.now() + 20_000;
@@ -856,10 +1151,15 @@ function subnetsPage(mesh, routes, firewall) {
 				meshStatus = { ok: true, data: { ...value(meshStatus), netmap_seen: false } };
 				renderOffers();
 				report(_('Subnet settings saved.'), 'success');
-				await refreshStatus();
+				await (typeof options.onSaved === 'function' ? options.onSaved() : refreshStatus());
 			}, 'cbi-button-action', canEditRoutes, saveFeedback), saveFeedback.element
 		)
 	];
+	return { elements, updateStatus };
+}
+
+function subnetsPage(mesh, routes, firewall, standalone = false, initialIdentity = null) {
+	return createSubnetsController(mesh, routes, firewall, { standalone, identity: initialIdentity }).elements;
 }
 
 function endpointHost(address) {
@@ -926,7 +1226,7 @@ function endpointWizard(host, opts) {
 
 	const name = text('', 'text', _('Endpoint name'));
 	name.maxLength = 64;
-	const target = text('127.0.0.1:8080');
+	const target = text('127.0.0.1:' + (opts.prefill || '8080'));
 	const kind = select([['http', 'HTTP'], ['https', 'HTTPS'], ['sni', 'TLS'], ['tcp', 'TCP'], ['udp', 'UDP']], 'http');
 	kind.options[2].disabled = !tls;
 	if (!tls) kind.options[2].textContent = _('TLS (requires a compatible edge and domain)');
@@ -1551,13 +1851,17 @@ function endpointsPage(tunnels, initialHealth, account, identity, edges, domains
 		}, 5);
 	}
 	const host = E('div');
+	function create(prefill, snapshot) {
+		endpointWizard(host, { platform, prefill, snapshot, account: a, edges: pools, domains: hosts,
+			policies: value(ipPolicies).items || [], org: value(orgSecurity), totals: value(tunnels) });
+	}
 	host.append(section(_('Endpoints'), [
 		tunnels.ok ? table([_('Name'), _('Protocol'), _('Local address'), _('External address'), _('State'), _('Health'), _('Traffic'), _('Actions')], records) : notice(explain(tunnels))
 	], { actions: action(_('Create endpoint'), async () => {
-		const result = await read('overview_snapshot');
-		endpointWizard(host, { platform, account: a, snapshot: value(result, value(initialSnapshot)), edges: pools, domains: hosts,
-			policies: value(ipPolicies).items || [], org: value(orgSecurity), totals: value(tunnels) });
+		create('', value(await read('overview_snapshot'), value(initialSnapshot)));
 	}, 'cbi-button-action', tunnels.ok && manages) }));
+	const scanned = scanPrefill();
+	if (scanned && writable() && tunnels.ok && manages) create(scanned.port, value(initialSnapshot));
 	return [host];
 }
 
@@ -1617,16 +1921,26 @@ function page(id, loads, render) {
 	});
 }
 
+function meshView(defaultTab = '') {
+	return page('mesh', ({ identity, platform }) => {
+		const standalone = value(identity).mode === 'self_hosted';
+		const blocked = standalone && ['disabled', 'needs_invite', 'cert_changed', 'awaiting_approval'].includes(value(identity).mesh?.state);
+		return Promise.all([
+			read('mesh'), read('mesh_services'), platform?.ok ? value(platform) : null, standalone,
+			blocked ? null : read('mesh_nodes'), identity, read('routes'), read('firewall'), defaultTab
+		]);
+	}, meshPage);
+}
+
 return baseclass.extend({
 	guardedPage: page,
+	tools: () => page('tools', [], toolsPage),
 	overview: () => page('overview', ({ identity, platform }) => Promise.all([
 		read('health'), identity, platform, read('account'),
 		dashboard.load((op, args) => read(op, '', args), value(identity).mode === 'self_hosted')
 	]), overview),
-	mesh: () => page('mesh', ({ platform }) => Promise.all([
-		read('mesh'), read('mesh_services'), platform?.ok ? value(platform) : null
-	]), meshPage),
-	subnets: () => page('subnets', ['mesh', 'routes', 'firewall'], subnetsPage),
+	mesh: () => meshView(''),
+	subnets: () => meshView('subnets'),
 	endpoints: () => page('endpoints', ({ identity }) => Promise.all([
 		read('endpoints'), read('endpoint_health'), read('account'), identity, read('edges'), read('domains'),
 		read('ip_policies'), read('oauth_policies'), read('overview_snapshot'),
@@ -1635,8 +1949,14 @@ return baseclass.extend({
 	]), endpointsPage),
 	settings: () => page('settings', ({ identity, platform }) => Promise.all([
 		read('health'), identity, platform, read('package_versions'),
-		opkgAccess('access-group', 'luci-app-opkg', 'read').catch(() => false),
-		opkgAccess('file', '/usr/libexec/opkg-call update --', 'exec').catch(() => false),
+		Promise.all([
+			opkgAccess('access-group', 'luci-app-opkg', 'read').catch(() => false),
+			opkgAccess('access-group', 'luci-app-package-manager', 'read').catch(() => false)
+		]),
+		Promise.all([
+			opkgAccess('file', '/usr/libexec/opkg-call update --', 'exec').catch(() => false),
+			opkgAccess('file', '/usr/libexec/package-manager-call update', 'exec').catch(() => false)
+		]),
 		read('update_policy'),
 		opkgAccess('ubus', 'calabi', 'update_policy_write').catch(() => false)
 	]), settings)

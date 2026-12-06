@@ -3,3 +3,5 @@
 /bin/
 /dist/
 *.ipk
+*.apk
+**/__pycache__/

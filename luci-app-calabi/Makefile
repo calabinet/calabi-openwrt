@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-calabi
 PKG_VERSION:=0.1.0
-PKG_RELEASE:=33
+PKG_RELEASE:=37
 PKG_LICENSE:=Apache-2.0
 PKG_FILE_DEPENDS:=$(CURDIR)/local-input
 
@@ -54,7 +54,7 @@ endef
 define Package/luci-app-calabi/postrm
 #!/bin/sh
 [ -z "$$IPKG_INSTROOT" ] || exit 0
-[ "$$1" != upgrade ] || exit 0
+[ "$$PKG_UPGRADE" != 1 ] && [ "$$1" != upgrade ] || exit 0
 /etc/init.d/rpcd restart
 endef
 

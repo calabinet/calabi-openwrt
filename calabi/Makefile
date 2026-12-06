@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=calabi
-PKG_VERSION:=2.12.0
+PKG_VERSION:=2.13.0
 PKG_RELEASE:=1
 PKG_LICENSE:=Apache-2.0
 PKG_LICENSE_FILES:=LICENSE NOTICE
@@ -11,6 +11,9 @@ include $(INCLUDE_DIR)/package.mk
 
 # The staged Go build is already stripped and its hash is recorded.
 RSTRIP:=:
+
+# Package-only builds pass the selected SDK series explicitly.
+CALABI_OPENWRT_SERIES?=$(if $(CONFIG_USE_APK),25.12,23.05)
 
 define Package/calabi
   SECTION:=net
@@ -53,13 +56,18 @@ if nft list table inet fw4 >/dev/null 2>&1; then
 		exit "$$code"
 	fi
 fi
+if [ "$$PKG_UPGRADE" = 1 ] && /etc/init.d/calabi running; then
+	# apk leaves the old process mapped after replacing its executable.
+	# Restart only a running service so upgrades release the old inode.
+	/etc/init.d/calabi restart || exit $$?
+fi
 printf '%s\n' 'Calabi 安装配置完成。 / Calabi installation configured successfully.'
 endef
 
 define Package/calabi/postrm
 #!/bin/sh
 [ -z "$$IPKG_INSTROOT" ] || exit 0
-[ "$$1" != upgrade ] || exit 0
+[ "$$PKG_UPGRADE" != 1 ] && [ "$$1" != upgrade ] || exit 0
 sets=
 for set in calabi_egress calabi_published_v4; do
 	if nft list set inet fw4 "$$set" >/dev/null 2>&1; then
@@ -87,7 +95,9 @@ define Package/calabi/install
 	$(INSTALL_DATA) ./files/fw4-forward.nft $(1)/usr/share/nftables.d/chain-post/forward/90-calabi.nft
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/LICENSE $(1)/usr/share/calabi/LICENSE
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/NOTICE $(1)/usr/share/calabi/NOTICE
-	printf '%s\n' '$(PKG_VERSION)-$(PKG_RELEASE)' > $(1)/usr/share/calabi/openwrt-version
+	printf '%s\n' '$(VERSION)' > $(1)/usr/share/calabi/openwrt-version
+	printf '%s\n' '$(if $(CONFIG_USE_APK),apk,opkg)' > $(1)/usr/share/calabi/package-manager
+	printf '%s\n' '$(CALABI_OPENWRT_SERIES)' > $(1)/usr/share/calabi/openwrt-series
 endef
 
 $(eval $(call BuildPackage,calabi))

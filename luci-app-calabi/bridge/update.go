@@ -161,12 +161,140 @@ type feedPackage struct {
 	security                        bool
 }
 
+type packageManager struct {
+	kind, path, series string
+}
+
+func selectPackageManager(marker, series string, exists func(string) bool) (packageManager, error) {
+	kind := strings.TrimSpace(marker)
+	if kind == "" {
+		if exists("/bin/opkg") {
+			kind = "opkg"
+		} else if exists("/usr/bin/apk") {
+			kind = "apk"
+		}
+	}
+	path := map[string]string{"opkg": "/bin/opkg", "apk": "/usr/bin/apk"}[kind]
+	if path == "" || !exists(path) {
+		return packageManager{}, errors.New("native package manager unavailable")
+	}
+	series = strings.TrimSpace(series)
+	if series == "" {
+		if kind == "apk" {
+			series = "25.12"
+		} else {
+			series = "23.05"
+		}
+	}
+	if !(kind == "opkg" && (series == "23.05" || series == "24.10")) && !(kind == "apk" && series == "25.12") {
+		return packageManager{}, errors.New("package manager does not match OpenWrt series")
+	}
+	return packageManager{kind, path, series}, nil
+}
+
+func currentPackageManager() (packageManager, error) {
+	marker, err := os.ReadFile("/usr/share/calabi/package-manager")
+	if err != nil && !os.IsNotExist(err) {
+		return packageManager{}, err
+	}
+	series, err := os.ReadFile("/usr/share/calabi/openwrt-series")
+	if err != nil && !os.IsNotExist(err) {
+		return packageManager{}, err
+	}
+	return selectPackageManager(string(marker), string(series), func(path string) bool {
+		fi, err := os.Stat(path)
+		return err == nil && fi.Mode().IsRegular() && fi.Mode().Perm()&0111 != 0
+	})
+}
+
+func softwareManager() string {
+	if fi, err := os.Stat("/usr/libexec/package-manager-call"); err == nil && fi.Mode().IsRegular() {
+		return "package-manager"
+	}
+	return "opkg"
+}
+
+func parseAPKVersions(data []byte) (map[string]string, error) {
+	var entries []struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(data, &entries); err != nil {
+		return nil, err
+	}
+	versions := map[string]string{}
+	for _, entry := range entries {
+		if entry.Name != "calabi" && entry.Name != "luci-app-calabi" {
+			continue
+		}
+		if !updateVersionPattern.MatchString(entry.Version) || versions[entry.Name] != "" {
+			return nil, errors.New("invalid apk package version response")
+		}
+		versions[entry.Name] = entry.Version
+	}
+	return versions, nil
+}
+
+func queryAPKVersions(pm packageManager, installed bool) (map[string]string, error) {
+	args := []string{"query", "--format", "json", "--fields", "name,version"}
+	if installed {
+		args = append(args, "--installed", "--from", "installed")
+	} else {
+		args = append(args, "--upgradable")
+	}
+	out, err := command(pm.path, append(args, "*")...)
+	if err != nil {
+		return nil, err
+	}
+	return parseAPKVersions(out)
+}
+
+func apkPackageVersions(pm packageManager) object {
+	installed, err := queryAPKVersions(pm, true)
+	if err != nil {
+		return failure(503, "package_versions_unavailable")
+	}
+	available, err := queryAPKVersions(pm, false)
+	if err != nil {
+		return failure(503, "package_versions_unavailable")
+	}
+	return success(200, object{"manager": pm.kind, "software_manager": softwareManager(),
+		"calabi":          object{"installed": installed["calabi"], "available": available["calabi"]},
+		"luci-app-calabi": object{"installed": installed["luci-app-calabi"], "available": available["luci-app-calabi"]}})
+}
+
+var apkTransaction = regexp.MustCompile(`^\([0-9]+/[0-9]+\) ([A-Za-z]+) ([^ ]+) \(`)
+
+func validateAPKPreview(preview string, allowed map[string]bool) error {
+	seen := map[string]bool{}
+	for _, line := range strings.Split(preview, "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "(") {
+			continue
+		}
+		match := apkTransaction.FindStringSubmatch(line)
+		if len(match) != 3 || match[1] != "Upgrading" || !allowed[match[2]] || seen[match[2]] {
+			return errors.New("unexpected apk transaction")
+		}
+		seen[match[2]] = true
+	}
+	if len(seen) != len(allowed) {
+		return errors.New("incomplete apk transaction preview")
+	}
+	return nil
+}
+
 var (
-	updateVersionPattern  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.~+_:=-]{0,127}$`)
-	updateFilenamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.~+_:-]{0,190}\.ipk$`)
+	updateVersionPattern     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.~+_:=-]{0,127}$`)
+	updateFilenamePattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.~+_:-]{0,190}\.ipk$`)
+	apkUpdateFilenamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.~+_:-]{0,190}\.apk$`)
 )
 
 func parseUpdateFeed(index io.Reader) ([]feedPackage, error) {
+	return parseUpdateFeedFor(index, packageManager{kind: "opkg", series: "23.05"})
+}
+
+func parseUpdateFeedFor(index io.Reader, pm packageManager) ([]feedPackage, error) {
 	var result []feedPackage
 	fields := map[string]string{}
 	add := func() error {
@@ -175,13 +303,20 @@ func parseUpdateFeed(index io.Reader) ([]feedPackage, error) {
 			return nil
 		}
 		arch := fields["Architecture"]
-		if arch != "x86_64" && arch != "all" {
+		if arch != "x86_64" && arch != "all" && !(pm.kind == "apk" && arch == "noarch") {
 			return nil
+		}
+		series := fields["OpenWrt-Series"]
+		if series != pm.series && !(series == "" && pm.kind == "opkg" && pm.series == "23.05") {
+			return errors.New("package index is for another OpenWrt series")
 		}
 		ver, file, digest := fields["Version"], fields["Filename"], fields["SHA256sum"]
 		hash, err := hex.DecodeString(digest)
-		if !updateVersionPattern.MatchString(ver) || !updateFilenamePattern.MatchString(file) ||
-			!strings.HasPrefix(file, name+"_") || err != nil || len(hash) != sha256.Size {
+		filenameOK := updateFilenamePattern.MatchString(file) && strings.HasPrefix(file, name+"_")
+		if pm.kind == "apk" {
+			filenameOK = apkUpdateFilenamePattern.MatchString(file) && file == name+"-"+ver+".apk"
+		}
+		if !updateVersionPattern.MatchString(ver) || !filenameOK || err != nil || len(hash) != sha256.Size {
 			return errors.New("invalid Calabi package index entry")
 		}
 		result = append(result, feedPackage{name, ver, file, strings.ToLower(digest), fields["Security-Update"] == "yes"})
@@ -277,10 +412,21 @@ func signedUpdateFeed(base *url.URL, dir string) ([]feedPackage, error) {
 	if _, err := command("/usr/bin/usign", "-V", "-p", updateKeyPath, "-m", index, "-x", sig); err != nil {
 		return nil, err
 	}
-	return parseUpdateFeed(strings.NewReader(string(data)))
+	pm, err := currentPackageManager()
+	if err != nil {
+		return nil, err
+	}
+	return parseUpdateFeedFor(strings.NewReader(string(data)), pm)
 }
 
 func installedUpdatePackages() (map[string]string, error) {
+	pm, err := currentPackageManager()
+	if err != nil {
+		return nil, err
+	}
+	if pm.kind == "apk" {
+		return queryAPKVersions(pm, true)
+	}
 	out, err := command("/bin/opkg", "list-installed")
 	if err != nil {
 		return nil, err
@@ -296,7 +442,15 @@ func installedUpdatePackages() (map[string]string, error) {
 }
 
 func newerUpdateVersion(candidate, current string) bool {
-	_, err := command("/bin/opkg", "compare-versions", candidate, ">", current)
+	pm, err := currentPackageManager()
+	if err != nil {
+		return false
+	}
+	if pm.kind == "apk" {
+		out, err := command(pm.path, "version", "-t", candidate, current)
+		return err == nil && strings.TrimSpace(string(out)) == ">"
+	}
+	_, err = command(pm.path, "compare-versions", candidate, ">", current)
 	return err == nil
 }
 
@@ -339,21 +493,43 @@ func updaterBusy() bool {
 }
 
 func installUpdates(base *url.URL, dir string, selected []feedPackage, policy updatePolicy) error {
+	pm, err := currentPackageManager()
+	if err != nil {
+		return err
+	}
 	allowed := map[string]bool{}
 	args := []string{"install"}
+	if pm.kind == "apk" {
+		args = []string{"add", "--no-network", "--no-cache", "--repositories-file", "/dev/null"}
+	}
 	for _, pkg := range selected {
 		target := filepath.Join(dir, pkg.filename)
 		if err := downloadUpdateFile(base, pkg.filename, target, 64<<20, pkg.digest); err != nil {
 			return err
+		}
+		if pm.kind == "apk" {
+			// The signed Calabi envelope does not replace apk's native trust chain.
+			if _, err := command(pm.path, "verify", "--no-network", target); err != nil {
+				return err
+			}
 		}
 		allowed[pkg.name] = true
 		args = append(args, target)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
-	preview, err := exec.CommandContext(ctx, "/bin/opkg", append([]string{"--noaction"}, args...)...).CombinedOutput()
+	previewFlag := "--noaction"
+	if pm.kind == "apk" {
+		previewFlag = "--simulate"
+	}
+	preview, err := exec.CommandContext(ctx, pm.path, append([]string{previewFlag}, args...)...).CombinedOutput()
 	if err != nil {
 		return err
+	}
+	if pm.kind == "apk" {
+		if err := validateAPKPreview(string(preview), allowed); err != nil {
+			return err
+		}
 	}
 	for _, line := range strings.Split(string(preview), "\n") {
 		fields := strings.Fields(line)
@@ -377,7 +553,7 @@ func installUpdates(base *url.URL, dir string, selected []feedPackage, policy up
 	}
 	// The native package manager owns the installation lock. Let it finish
 	// its transaction instead of killing it partway through a package upgrade.
-	if err := exec.Command("/bin/opkg", args...).Run(); err != nil {
+	if err := exec.Command(pm.path, args...).Run(); err != nil {
 		return err
 	}
 	current, err = installedUpdatePackages()
