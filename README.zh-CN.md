@@ -5,7 +5,7 @@
 <h1 align="center">Calabi for OpenWrt</h1>
 
 <p align="center">
-  <img alt="OpenWrt" src="https://img.shields.io/badge/OpenWrt-23.05%20x86__64-00B5E2?style=flat-square&logo=openwrt&logoColor=white">
+  <img alt="OpenWrt" src="https://img.shields.io/badge/OpenWrt-23.05%20%7C%2024.10%20%7C%2025.12%20x86__64-00B5E2?style=flat-square&logo=openwrt&logoColor=white">
   <img alt="LuCI" src="https://img.shields.io/badge/LuCI-native%20UI-4c8bf5?style=flat-square">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache%202.0-3da639?style=flat-square"></a>
   <a href="https://github.com/calabinet/calabi-openwrt/releases"><img alt="Release" src="https://img.shields.io/github/v/release/calabinet/calabi-openwrt?style=flat-square&color=22d3ee&label=release"></a>
@@ -31,7 +31,7 @@ Calabi for OpenWrt 为 OpenWrt 路由器提供 WireGuard 组网、子网路由�
 
 ## 兼容性
 
-首个构建目标为 **OpenWrt 23.05 x86/64**（`opkg` 软件包），已在 **ImmortalWrt 23.05.4 x86/64** 完成首批兼容性验证。内核模块请使用与设备固件版本匹配的软件源。
+支持 **OpenWrt 23.05、24.10、25.12 x86/64**。前两者使用 IPK/opkg，25.12 使用原生 APK v3。**ImmortalWrt 23.05.4 x86/64** 是最初的 23.05 兼容性验证环境。内核模块请使用与设备固件版本匹配的软件源。
 
 ## 软件包组成
 
@@ -40,7 +40,7 @@ Calabi for OpenWrt 为 OpenWrt 路由器提供 WireGuard 组网、子网路由�
 
 ## 下载与安装
 
-前往 **[GitHub Releases](https://github.com/calabinet/calabi-openwrt/releases/latest)** 下载两个 `x86_64` IPK 安装包和 `SHA256SUMS`。校验哈希后，在 LuCI 的「**系统 → 软件包**（System → Software）」页面中先上传安装 `calabi`，再安装 `luci-app-calabi`。安装前请保持固件默认软件源启用，以便 `opkg` 自动拉取依赖。
+前往 **[GitHub Releases](https://github.com/calabinet/calabi-openwrt/releases/latest)** 下载对应固件系列的两个 `x86_64` 安装包和 `SHA256SUMS`。校验哈希后，在 LuCI 的「**系统 → 软件包**（System → Software）」页面中先安装 `calabi`，再安装 `luci-app-calabi`。保留匹配的固件源以安装依赖。25.12 首次安装前，请将[原生 APK 公钥](calabi-openwrt-apk.pub)放入 `/etc/apk/keys/`，权限 0644；指纹及独立的 Calabi 更新信封密钥说明见 [RELEASING.md](RELEASING.md)。
 
 ## Calabi 仓库导航
 

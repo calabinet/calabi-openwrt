@@ -1,12 +1,12 @@
 # Changelog
 
-## 2.13.0 (unreleased)
+## 2.13.0 (2026-12-06)
 
 - **Added** — LuCI tools for on-demand network diagnostics and local listening-port inspection.
 - **Added** — Updated self-hosted device, subnet, host substitute-address, service and approval views.
 - **Changed** — Align LuCI buttons with the selected theme and group mesh settings into clearer tabs.
-- **Changed** — Pin core 2.13.0; candidate package versions are calabi 2.13.0-1 and luci-app-calabi 0.1.0-37.
-- **Added** — Separate package-manager support for OpenWrt 24.10 IPK and 25.12 APK v3 candidates, with strict signature and cross-series update checks. These candidates retain their separate device-acceptance and official-trust requirements; the stable support matrix is unchanged.
+- **Changed** — Pin core 2.13.0; package versions are calabi 2.13.0-1 and luci-app-calabi 0.1.0-37.
+- **Added** — Signed packages for OpenWrt 23.05, 24.10 and 25.12 x86/64, with per-series device acceptance and strict cross-series update checks. Native APK signatures and a dedicated public key cover the 25.12 packages and repository index.
 
 ## 2.12.0 (2026-12-01)
 

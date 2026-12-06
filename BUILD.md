@@ -48,10 +48,10 @@ Follow these steps on a Linux x86_64 host with Bash, Git, Go, a C compiler, Pyth
 7. Test the resulting packages on a compatible device. Check both enrollment modes, real IP and single IP alias access, and fw4 reload and recovery. Keep the source revision, manifest, package hashes, and soak evidence together.
 
 
-## Multi-series candidates
+## Multi-series releases
 
 The source also includes `sdk-matrix.json` and `build-sdk.py` for pinned 23.05, 24.10 and 25.12 x86/64 SDKs. The package-only script consumes five prebuilt, checksummed inputs: `calabi`, `calabi-rpc`, `calabi.zh-cn.lmo`, `LICENSE` and `NOTICE`. Each SDK has a separate extraction and output directory. Use the matching `--series`, `--sdk`, `--inputs`, `--output` and `--fakeroot` arguments.
 
-OpenWrt 25.12 uses native APK v3 packages. The build script does not read release keys or sign these APKs. Native APK trust and the signed Calabi update envelope are separate requirements. Device and complete data-plane acceptance remain per firmware series; successful SDK packaging does not expand the stable support matrix.
+OpenWrt 25.12 uses native APK v3 packages. The build script does not read release keys or sign these APKs. Native APK trust and the signed Calabi update envelope are separate requirements. The 2.13.0 release passed device acceptance for all three x86/64 series. SDK packaging and native signing remain separate stages; verify each series and preserve its own feed namespace.
 
 The production CA remains the same certificate verified by the existing signed core 2.12.0 manifest recorded in `core-source.json`; only the selected core source and its linker version move to 2.13.0.

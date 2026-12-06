@@ -21,7 +21,7 @@
       }
     },
     "24.10": {
-      "status": "development_pending_device_acceptance",
+      "status": "released",
       "package_manager": "opkg",
       "format": "ipk",
       "sdk": {
@@ -34,7 +34,7 @@
       }
     },
     "25.12": {
-      "status": "development_pending_device_acceptance",
+      "status": "released",
       "package_manager": "apk",
       "format": "apk-v3",
       "sdk": {

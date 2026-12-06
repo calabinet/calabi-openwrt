@@ -5,7 +5,7 @@
 <h1 align="center">Calabi for OpenWrt</h1>
 
 <p align="center">
-  <img alt="OpenWrt" src="https://img.shields.io/badge/OpenWrt-23.05%20x86__64-00B5E2?style=flat-square&logo=openwrt&logoColor=white">
+  <img alt="OpenWrt" src="https://img.shields.io/badge/OpenWrt-23.05%20%7C%2024.10%20%7C%2025.12%20x86__64-00B5E2?style=flat-square&logo=openwrt&logoColor=white">
   <img alt="LuCI" src="https://img.shields.io/badge/LuCI-native%20UI-4c8bf5?style=flat-square">
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-Apache%202.0-3da639?style=flat-square"></a>
   <a href="https://github.com/calabinet/calabi-openwrt/releases"><img alt="Release" src="https://img.shields.io/github/v/release/calabinet/calabi-openwrt?style=flat-square&color=22d3ee&label=release"></a>
@@ -31,7 +31,7 @@ This repository maintains the OpenWrt packages, LuCI views and `rpcd` bridge, `p
 
 ## Compatibility
 
-The initial build target is **OpenWrt 23.05 x86/64** with `opkg` packages. **ImmortalWrt 23.05.4 x86/64** is the first compatibility test environment. Use kernel modules from the device's matching firmware feeds.
+Supported x86/64 firmware series are **23.05, 24.10 and 25.12**. The first two use IPK/opkg; 25.12 uses native APK v3 packages. **ImmortalWrt 23.05.4 x86/64** remains the original 23.05 compatibility environment. Use kernel modules from the device's matching firmware feeds.
 
 ## Packages
 
@@ -40,7 +40,7 @@ The initial build target is **OpenWrt 23.05 x86/64** with `opkg` packages. **Imm
 
 ## Download and install
 
-Download both `x86_64` IPKs and `SHA256SUMS` from **[GitHub Releases](https://github.com/calabinet/calabi-openwrt/releases/latest)**. Verify the checksums, then upload and install `calabi` followed by `luci-app-calabi` in LuCI under **System → Software**. Keep the firmware feeds enabled so `opkg` can install dependencies.
+Download the two `x86_64` packages for your firmware series and `SHA256SUMS` from **[GitHub Releases](https://github.com/calabinet/calabi-openwrt/releases/latest)**. Verify the checksums, then install `calabi` followed by `luci-app-calabi` in LuCI under **System → Software**. Keep matching firmware feeds enabled for dependencies. On 25.12, first install [the native APK public key](calabi-openwrt-apk.pub) in `/etc/apk/keys/` with mode 0644; see [RELEASING.md](RELEASING.md) for its fingerprint and the separate Calabi update-envelope key.
 
 ## Calabi repositories
 
