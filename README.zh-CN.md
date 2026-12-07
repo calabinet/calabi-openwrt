@@ -38,6 +38,10 @@ Calabi for OpenWrt 为 OpenWrt 路由器提供 WireGuard 组网、子网路由�
 - **`calabi`** —— 安装共享守护进程、`procd` 系统服务，以及已授权子网所需的 `fw4` 规则集成。
 - **`luci-app-calabi`** —— 通过 LuCI 权限体系与守护进程本地管理套接字，提供入网授权、概览、组网、子网路由、端点、日志及更新设置界面。
 
+## 网络诊断
+
+组网页提供按需网络检测，展示 NAT 类型、打洞能力以及本机、组网、外部和 IPv6 地址。仅在点击后执行检测，自建模式只使用其配置的 STUN 服务器。设备列表显示当前连接地址，并区分局域网／外部直连和平台／自建中继；离线设备不显示旧连接地址。
+
 ## 下载与安装
 
 前往 **[GitHub Releases](https://github.com/calabinet/calabi-openwrt/releases/latest)** 下载对应固件系列的两个 `x86_64` 安装包和 `SHA256SUMS`。校验哈希后，在 LuCI 的「**系统 → 软件包**（System → Software）」页面中先安装 `calabi`，再安装 `luci-app-calabi`。保留匹配的固件源以安装依赖。25.12 首次安装前，请将[原生 APK 公钥](calabi-openwrt-apk.pub)放入 `/etc/apk/keys/`，权限 0644；指纹及独立的 Calabi 更新信封密钥说明见 [RELEASING.md](RELEASING.md)。
@@ -47,7 +51,7 @@ Calabi for OpenWrt 为 OpenWrt 路由器提供 WireGuard 组网、子网路由�
 <!-- &#8288; 防止 GitHub 渲染表格时把短列折成一字一行。 -->
 | 仓&#8288;库 | 提&#8288;供&#8288;内&#8288;容 |
 |---|---|
-| **[calabi](https://github.com/calabinet/calabi)** | 核心 CLI/守护进程（`calabi`）、边缘节点（`calabi-edge`）、协调器（`calabi-coord`）与本地 Web 控制台 |
+| **[calabi](https://github.com/calabinet/calabi)** | 核心 CLI/守护进程（`calabi`）、边缘节点（`calabi-edge`）、协调器（`calabi-coord`）、自建管理台（`calabi-manager`）与本地 Web 控制台 |
 | **[calabi-desktop](https://github.com/calabinet/calabi-desktop)** | Windows 与 macOS 原生桌面客户端（系统托盘、系统服务、RDP、SSH/SFTP、文件传送） |
 | **[calabi-android](https://github.com/calabinet/calabi-android)** | Android 原生客户端（组网、文件传送、移动端 RDP 远程桌面） |
 | **[calabi-openwrt](https://github.com/calabinet/calabi-openwrt)** | OpenWrt 软件包与 LuCI 管理界面（本仓） |
@@ -73,12 +77,8 @@ git commit -s -m "your message"
 Calabi for OpenWrt 的实现离不开以下开源项目及社区的支持：
 
 - **[OpenWrt](https://openwrt.org/)** 与 **[LuCI](https://github.com/openwrt/luci)** —— 路由器操作系统、`procd`/`fw4` 集成与原生 Web 管理界面
-- **[Calabi 核心](https://github.com/calabinet/calabi/blob/main/README.zh-CN.md#致谢)** —— 基于 WireGuard、yamux 与 gRPC 构建的共享数据面
+- **[Calabi](https://github.com/calabinet/calabi/blob/main/README.zh-CN.md#致谢)** —— 基于 WireGuard、yamux 与 gRPC 构建的共享数据面
 
 ## 许可证
 
 按 Apache-2.0 开源，详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
-
-## 网络诊断
-
-组网页提供按需网络检测，展示 NAT 类型、打洞能力以及本机、组网、公网和 IPv6 地址。仅在点击后执行检测，自建模式只使用其配置的 STUN 服务器。设备列表显示当前连接地址，并区分局域网／公网直连和平台／自建中继；离线设备不显示旧连接地址。

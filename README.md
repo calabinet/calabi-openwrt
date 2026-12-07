@@ -38,6 +38,10 @@ Supported x86/64 firmware series are **23.05, 24.10 and 25.12**. The first two u
 - **`calabi`** — installs the shared daemon, its `procd` service, and the `fw4` integration for approved subnets.
 - **`luci-app-calabi`** — provides the authorization flow, overview, mesh, subnets, endpoints, logs, and update settings using LuCI permissions and the daemon's local management socket.
 
+## Network diagnostics
+
+The Mesh page provides an on-demand network check showing NAT type, hole-punching capability, and local, mesh, external, and IPv6 addresses. Checks run only when requested, and self-hosted mode uses only its configured STUN servers. Peer connections show the active address and distinguish LAN/external direct connections from platform/self-hosted relays; offline peers do not show stale connection addresses.
+
 ## Download and install
 
 Download the two `x86_64` packages for your firmware series and `SHA256SUMS` from **[GitHub Releases](https://github.com/calabinet/calabi-openwrt/releases/latest)**. Verify the checksums, then install `calabi` followed by `luci-app-calabi` in LuCI under **System → Software**. Keep matching firmware feeds enabled for dependencies. On 25.12, first install [the native APK public key](calabi-openwrt-apk.pub) in `/etc/apk/keys/` with mode 0644; see [RELEASING.md](RELEASING.md) for its fingerprint and the separate Calabi update-envelope key.
@@ -47,7 +51,7 @@ Download the two `x86_64` packages for your firmware series and `SHA256SUMS` fro
 <!-- &nbsp; prevents GitHub from wrapping short column values across lines. -->
 | Repository | What&nbsp;it&nbsp;provides |
 |---|---|
-| **[calabi](https://github.com/calabinet/calabi)** | Core CLI/daemon (`calabi`), edge node (`calabi-edge`), coordinator (`calabi-coord`), and local web console |
+| **[calabi](https://github.com/calabinet/calabi)** | Core CLI/daemon (`calabi`), edge node (`calabi-edge`), coordinator (`calabi-coord`), self-hosted administration (`calabi-manager`), and local web console |
 | **[calabi-desktop](https://github.com/calabinet/calabi-desktop)** | Native Windows and macOS desktop app (tray, system service, RDP, SSH/SFTP, file transfers) |
 | **[calabi-android](https://github.com/calabinet/calabi-android)** | Native Android app (mesh, file transfers, mobile RDP) |
 | **[calabi-openwrt](https://github.com/calabinet/calabi-openwrt)** | OpenWrt packages and LuCI web interface (this repository) |
@@ -73,12 +77,8 @@ Report security vulnerabilities privately using the [Calabi security policy](htt
 Calabi for OpenWrt is built on top of open-source projects, including:
 
 - **[OpenWrt](https://openwrt.org/)** & **[LuCI](https://github.com/openwrt/luci)** — router operating system, `procd`/`fw4` integration, and native web management interface
-- **[Calabi Core](https://github.com/calabinet/calabi#acknowledgments)** — shared data plane built on WireGuard, yamux, and gRPC
+- **[Calabi](https://github.com/calabinet/calabi#acknowledgments)** — shared data plane built on WireGuard, yamux, and gRPC
 
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-
-## Network diagnostics
-
-The Mesh page provides an on-demand network check showing NAT type, hole-punching capability and local, mesh, public and IPv6 addresses. Checks run only when requested. Self-hosted mode uses only its configured STUN servers. Peer connections show the active address and distinguish LAN/public direct connections from platform/self-hosted relays. Offline peers do not show stale connection addresses.
