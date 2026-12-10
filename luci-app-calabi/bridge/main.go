@@ -54,6 +54,8 @@ var reads = map[string]action{
 	"endpoint":          {"GET", "/v1/tunnels/%s", nil},
 	"edges":             {"GET", "/v1/edges", nil},
 	"domains":           {"GET", "/v1/domains", nil},
+	"certs":             {"GET", "/v1/certs", nil},
+	"cert_task":         {"GET", "/v1/certs/tasks/%s", nil},
 	"org_security":      {"GET", "/v1/org/security", nil},
 	"ip_policies":       {"GET", "/v1/org/ip-policies", nil},
 	"oauth_policies":    {"GET", "/v1/org/oauth-policies", nil},
@@ -85,6 +87,7 @@ var writes = map[string]action{
 	"endpoint_takeover":   {"POST", "/v1/tunnels/%s/takeover", []string{"local_addr"}},
 	"endpoint_delete":     {"DELETE", "/v1/tunnels/%s", nil},
 	"endpoint_protection": {"POST", "/v1/tunnels/%s/security", nil},
+	"cert_issue":          {"POST", "/v1/certs/issue", []string{"domain"}},
 	"edge_affinity_save":  {"POST", "/v1/edge-affinity", []string{"affinity"}},
 	"edge_region_save":    {"POST", "/v1/edge-region", []string{"region"}},
 	"probe":               {"POST", "/v1/probe/check", []string{"type", "local_addr"}},
@@ -154,11 +157,18 @@ func handle(req call, write bool) object {
 		return failure(404, "unsupported_operation")
 	}
 	if strings.Contains(a.path, "%s") {
-		id, err := strconv.ParseInt(req.ID, 10, 64)
-		if err != nil || id <= 0 {
-			return failure(400, "bad_input")
+		if req.Operation == "cert_task" {
+			if !certTaskID.MatchString(req.ID) {
+				return failure(400, "bad_input")
+			}
+			a.path = fmt.Sprintf(a.path, url.PathEscape(req.ID))
+		} else {
+			id, err := strconv.ParseInt(req.ID, 10, 64)
+			if err != nil || id <= 0 {
+				return failure(400, "bad_input")
+			}
+			a.path = fmt.Sprintf(a.path, strconv.FormatInt(id, 10))
 		}
-		a.path = fmt.Sprintf(a.path, strconv.FormatInt(id, 10))
 	}
 	if req.Operation == "endpoint_protection" {
 		return saveProtection(req, a)
@@ -187,6 +197,7 @@ func handle(req call, write bool) object {
 }
 
 var zoneName = regexp.MustCompile(`^[A-Za-z0-9_+./-]{1,96}$`)
+var certTaskID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
 func overviewQuota() object {
 	code, me := request("GET", "/v1/me", nil)
@@ -325,7 +336,8 @@ func parseObject(raw any) object {
 }
 
 var endpointFields = []string{"id", "name", "type", "local_addr", "domain", "subdomain", "remote_port", "status",
-	"approval", "edge_node_id", "client_id", "created_by_me", "client_online", "upstream_state", "disabled_by_admin"}
+	"approval", "edge_node_id", "client_id", "created_by_me", "client_online", "upstream_state", "disabled_by_admin",
+	"created_at", "cert_status", "cert_task_id", "cert_error"}
 
 func endpoint(row object) object {
 	out := pick(row, endpointFields...)
@@ -822,6 +834,12 @@ func project(op string, d object) object {
 			"owned_total": d["owned_total"]}
 	case "domains":
 		return object{"items": rows(d["items"], "name", "domain", "status", "in_use", "cert_id", "cert_name")}
+	case "certs":
+		return object{"items": rows(d["items"], "id", "name", "subject", "sans", "not_after", "revoked_at")}
+	case "cert_task":
+		return pick(d, "task_id", "status", "last_error")
+	case "cert_issue":
+		return pick(d, "task_id", "status")
 	case "org_security":
 		return pick(d, "require_protection", "require_bare_port_protection", "default_ip_policy")
 	case "ip_policies", "oauth_policies":

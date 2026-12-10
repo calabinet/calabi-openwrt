@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.14.0 (candidate)
+
+- **Added** — LuCI endpoint creation and endpoint lists show HTTPS certificate coverage and issuance status.
+- **Fixed** — The core tolerates transient STUN failures and can rotate a stuck discovery socket, with cooldowns and protection for healthy direct peers.
+- **Changed** — Pin core 2.14.0 at d096e273db10ecad4ebe80d090395f286c411da7; package versions are calabi 2.14.0-1 and luci-app-calabi 0.1.0-38.
+- **Changed** — Prepare separate x86/64 candidates for OpenWrt 23.05, 24.10 and 25.12. Device upgrade acceptance remains pending for this release.
+
 ## 2.13.0 (2026-12-06)
 
 - **Added** — LuCI tools for on-demand network diagnostics and local listening-port inspection.

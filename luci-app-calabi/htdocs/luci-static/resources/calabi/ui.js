@@ -1177,6 +1177,42 @@ function endpointAddress(row, edge, snapshot, useCurrentEdge) {
 	return (host || '') + ':' + row.remote_port;
 }
 
+function sanCovers(san, host) {
+	const s = String(san || '').trim().toLowerCase(), h = String(host || '').trim().toLowerCase();
+	if (!s || !h) return false;
+	if (s === h) return true;
+	if (!s.startsWith('*.')) return false;
+	const suffix = s.slice(2), dot = h.indexOf('.');
+	return dot > 0 && h.slice(dot + 1) === suffix;
+}
+
+function findCoveringCert(certs, host) {
+	const h = String(host || '').trim().toLowerCase();
+	if (!h || !Array.isArray(certs)) return null;
+	const now = Date.now();
+	return certs.find(c => {
+		if (!c || c.revoked_at) return false;
+		if (c.not_after) {
+			const exp = Date.parse(c.not_after);
+			if (!Number.isNaN(exp) && exp <= now) return false;
+		}
+		const names = Array.isArray(c.sans) && c.sans.length ? c.sans : (c.subject ? [c.subject] : []);
+		return names.some(n => sanCovers(n, h));
+	}) || null;
+}
+
+function isOrgCustomDomain(host, verifiedDomains) {
+	const h = String(host || '').trim().toLowerCase();
+	if (!h || !Array.isArray(verifiedDomains) || !verifiedDomains.length) return false;
+	return verifiedDomains.some(raw => {
+		const d = String(raw || '').trim().toLowerCase();
+		if (!d) return false;
+		if (h === d) return true;
+		const dot = h.indexOf('.');
+		return dot > 0 && h.slice(dot + 1) === d;
+	});
+}
+
 function endpointState(row) {
 	const states = { enabled: _('Enabled'), disabled: _('Disabled'), admin_disabled: _('Disabled by administrator'),
 		pending: _('Pending'), pending_review: _('Awaiting approval') };
@@ -1413,10 +1449,50 @@ function endpointWizard(host, opts) {
 	function complete(created, protection) {
 		const result = E('div', { class: 'calabi-wizard-result', 'aria-live': 'polite' });
 		const retry = action(_('Keep waiting'), watch);
-		let current = created, currentSnapshot = snapshot;
+		let current = created, currentSnapshot = snapshot, lastState = 'waiting';
+		const isHTTP = ['http', 'https'].includes(current.type);
+		let certState = platform && isHTTP
+			? { status: current.cert_status || (current.domain ? '' : 'ready'), taskId: current.cert_task_id || '', error: current.cert_error || '' }
+			: { status: '', taskId: '', error: '' };
+		let certPolling = false;
 		const ready = () => current.edge_node_id > 0 || (!platform &&
 			(currentSnapshot.tunnels || []).some(t => String(t.tunnel_id) === String(current.id) && t.proxy_id && !t.pending));
+		async function retryCert() {
+			if (!current.domain) return;
+			const resp = await write('cert_issue', { domain: current.domain });
+			if (!resp?.ok) {
+				certState = { status: 'failed', taskId: '', error: explain(resp) };
+				return show(lastState);
+			}
+			certState = { status: 'issuing', taskId: resp.data?.task_id || '', error: '' };
+			show(lastState);
+			void watchCert();
+		}
+		async function watchCert() {
+			if (certPolling || certState.status !== 'issuing' || !certState.taskId) return;
+			certPolling = true;
+			try {
+				for (let attempt = 0; attempt < 48 && result.isConnected && certState.status === 'issuing'; attempt++) {
+					await new Promise(resolve => window.setTimeout(resolve, 2500));
+					if (!result.isConnected || certState.status !== 'issuing') return;
+					const r = await read('cert_task', certState.taskId);
+					if (!result.isConnected) return;
+					if (!r?.ok) continue;
+					if (r.data?.status === 'ready') {
+						certState = { status: 'ready', taskId: certState.taskId, error: '' };
+						return show(lastState);
+					}
+					if (r.data?.status === 'failed') {
+						certState = { status: 'failed', taskId: certState.taskId, error: r.data?.last_error || '' };
+						return show(lastState);
+					}
+				}
+			} finally {
+				certPolling = false;
+			}
+		}
 		function show(state) {
+			lastState = state;
 			const heading = { done: _('Endpoint created'), waiting: _('Endpoint created · waiting for address'), approval: _('Endpoint created · awaiting approval'),
 				timeout: _('Endpoint created · address still unassigned'), missing: _('The created endpoint could not be found') };
 			let address = endpointAddress(current, edge, currentSnapshot, true);
@@ -1428,11 +1504,32 @@ function endpointWizard(host, opts) {
 					(!platform && listener > 0 && listener !== standard ? ':' + listener : '');
 			}
 			const ext = current.domain || current.remote_port > 0 ? address : _('Awaiting address');
-			result.replaceChildren(E('h3', {}, [heading[state]]), metrics([
+			const rows = [
 				[_('Name'), current.name], [_('Protocol'), current.type === 'sni' ? 'TLS' : current.type.toUpperCase()],
 				[_('Local address'), current.local_addr], [_('External address'), ext],
-				[_('Access control'), protection || _('Leave unconfigured')]
-			]), state === 'timeout' ? retry : '');
+			];
+			if (platform && isHTTP && certState.status) {
+				const certBadge = certState.status === 'ready' ? status(_('Ready'), 'good')
+					: certState.status === 'issuing' ? status(_('Issuing'), 'warn')
+					: certState.status === 'failed' ? status(_('Issuance failed'), 'danger')
+					: status(_('No certificate'), 'warn');
+				rows.push([_('HTTPS certificate'), certBadge]);
+			}
+			rows.push([_('Access control'), protection || _('Leave unconfigured')]);
+			const extras = [];
+			if (platform && isHTTP && certState.status === 'issuing') {
+				extras.push(notice(_('HTTPS certificate is being issued automatically (usually 10–30s). Visiting https:// before it is ready will show a TLS error.')));
+			} else if (platform && isHTTP && certState.status === 'failed') {
+				extras.push(notice(certState.error
+					? _('Automatic HTTPS certificate issuance failed (HTTP still works).') + ' ' + certState.error
+					: _('Automatic HTTPS certificate issuance failed (HTTP still works). Verify DNS points to the edge node and retry.')));
+				if (current.domain) extras.push(action(_('Retry issuance'), retryCert));
+			} else if (platform && isHTTP && certState.status === 'missing') {
+				extras.push(notice(_('This domain has no HTTPS certificate yet. Issue one now or upload it in Domains before visiting via https://.')));
+				if (current.domain) extras.push(action(_('Issue certificate'), retryCert));
+			}
+			if (state === 'timeout') extras.push(retry);
+			result.replaceChildren(E('h3', {}, [heading[state]]), metrics(rows), ...extras);
 		}
 		async function watch() {
 			if (ready()) return show('done');
@@ -1454,6 +1551,7 @@ function endpointWizard(host, opts) {
 		}
 		step(2, [result], [action(_('Create another endpoint'), () => endpointWizard(host, opts)), action(_('Back to endpoints'), leave, 'cbi-button-action')]);
 		void watch();
+		void watchCert();
 	}
 	settings();
 }
@@ -1764,12 +1862,14 @@ function viewRequests(row) {
 	poll.add(refreshOpen, 5);
 }
 
-function endpointsPage(tunnels, initialHealth, account, identity, edges, domains, ipPolicies, oauthPolicies, initialSnapshot, canInspect, orgSecurity) {
+function endpointsPage(tunnels, initialHealth, account, identity, edges, domains, ipPolicies, oauthPolicies, initialSnapshot, canInspect, orgSecurity, certsRes) {
 	const a = value(account), platform = value(identity).mode !== 'self_hosted';
 	const manages = !platform || (a.scopes || []).includes('tunnel.write');
 	const myDevice = value(tunnels).my_device_id;
 	const edge = value(initialSnapshot).edge_node_id;
 	const pools = value(edges).items || [], hosts = value(domains).items || [];
+	const verifiedDomainNames = hosts.filter(d => d.status === 'verified').map(d => d.name || d.domain).filter(Boolean);
+	const certItems = value(certsRes).items || [];
 	const edgesByID = new Map(pools.map(item => [String(item.edge_node_id), item]));
 	const liveRows = new Map();
 	const records = (value(tunnels).items || []).map(row => {
@@ -1818,7 +1918,33 @@ function endpointsPage(tunnels, initialHealth, account, identity, edges, domains
 			const useCurrentEdge = !platform || (rowEdge > 0 && current.edge_node_id > 0 ?
 				String(rowEdge) === String(current.edge_node_id) : Boolean(active) || (myDevice > 0 && String(entry.row.client_id) === String(myDevice)));
 			const address = endpointAddress(entry.row, edgesByID.get(String(rowEdge)), current, useCurrentEdge);
-			if (entry.addressCell.textContent !== address) entry.addressCell.textContent = address;
+			let certKind = '';
+			if (
+				platform &&
+				certsRes?.ok &&
+				['http', 'https'].includes(entry.row.type) &&
+				entry.row.domain &&
+				isOrgCustomDomain(entry.row.domain, verifiedDomainNames) &&
+				!findCoveringCert(certItems, entry.row.domain)
+			) {
+				const createdMs = entry.row.created_at ? Date.parse(entry.row.created_at) : NaN;
+				const recentlyCreated = !Number.isNaN(createdMs) && Date.now() - createdMs < 90_000;
+				const isInherited = !verifiedDomainNames.some(d => String(d).trim().toLowerCase() === String(entry.row.domain).trim().toLowerCase());
+				certKind = recentlyCreated && isInherited ? 'issuing' : 'missing';
+			}
+			const addrSig = address + '|' + certKind;
+			if (entry.addressSignature !== addrSig) {
+				entry.addressSignature = addrSig;
+				if (certKind) {
+					const badge = status(certKind === 'issuing' ? _('Cert issuing') : _('No cert'), 'warn');
+					badge.title = certKind === 'issuing'
+						? _('HTTPS certificate is being issued automatically. HTTPS will work once ready.')
+						: _('This custom domain has no certificate yet. Only HTTP works until a certificate is issued or uploaded.');
+					entry.addressCell.replaceChildren(E('span', {}, [address]), ' ', badge);
+				} else {
+					entry.addressCell.textContent = address;
+				}
+			}
 			const counters = [active?.bytes_in, active?.bytes_out];
 			const trafficSignature = counters.join('|');
 			if (entry.trafficSignature !== trafficSignature) {
@@ -1945,7 +2071,8 @@ return baseclass.extend({
 		read('endpoints'), read('endpoint_health'), read('account'), identity, read('edges'), read('domains'),
 		read('ip_policies'), read('oauth_policies'), read('overview_snapshot'),
 		opkgAccess('ubus', 'calabi', 'inspect').catch(() => false),
-		value(identity).mode === 'self_hosted' ? null : read('org_security')
+		value(identity).mode === 'self_hosted' ? null : read('org_security'),
+		value(identity).mode === 'self_hosted' ? null : read('certs')
 	]), endpointsPage),
 	settings: () => page('settings', ({ identity, platform }) => Promise.all([
 		read('health'), identity, platform, read('package_versions'),

@@ -143,3 +143,35 @@ func TestClientLogProjection(t *testing.T) {
 		t.Fatalf("unexpected filtered logs: %v", got)
 	}
 }
+
+func TestCertActionsAndEndpointProjection(t *testing.T) {
+	ep := endpoint(object{
+		"id":           json.Number("42"),
+		"name":         "app",
+		"type":         "http",
+		"domain":       "app.example.com",
+		"created_at":   "2026-12-07T19:00:00Z",
+		"cert_status":  "issuing",
+		"cert_task_id": "task_abc-123",
+		"cert_error":   "",
+	})
+	if ep["cert_status"] != "issuing" || ep["cert_task_id"] != "task_abc-123" || ep["created_at"] != "2026-12-07T19:00:00Z" {
+		t.Fatalf("endpoint dropped cert fields: %+v", ep)
+	}
+	certs := project("certs", object{
+		"items": []any{
+			object{"id": json.Number("1"), "sans": []any{"*.example.com"}, "not_after": "2027-01-01T00:00:00Z", "private_key_pem": "secret"},
+		},
+	})
+	items := certs["items"].([]object)
+	if len(items) != 1 || items[0]["private_key_pem"] != nil {
+		t.Fatalf("certs projection leaked or dropped fields: %+v", certs)
+	}
+	task := project("cert_task", object{"task_id": "task_abc-123", "status": "ready", "last_error": ""})
+	if task["status"] != "ready" {
+		t.Fatalf("unexpected cert_task projection: %+v", task)
+	}
+	if !certTaskID.MatchString("task_abc-123") || certTaskID.MatchString("../escape") || certTaskID.MatchString("a/b") {
+		t.Fatal("certTaskID validation failed")
+	}
+}

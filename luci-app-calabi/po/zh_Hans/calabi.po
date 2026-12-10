@@ -1517,3 +1517,48 @@ msgstr "等待管理员在控制台（组网 → 设备）批准后，其他设�
 
 msgid "Mesh settings"
 msgstr "组网设置"
+
+msgid "HTTPS certificate"
+msgstr "HTTPS 证书"
+
+msgid "Ready"
+msgstr "已就绪"
+
+msgid "Issuing"
+msgstr "签发中"
+
+msgid "Issuance failed"
+msgstr "签发失败"
+
+msgid "No certificate"
+msgstr "未配置证书"
+
+msgid "Cert issuing"
+msgstr "证书签发中"
+
+msgid "No cert"
+msgstr "未配证书"
+
+msgid "Retry issuance"
+msgstr "重试签发"
+
+msgid "Issue certificate"
+msgstr "签发证书"
+
+msgid "HTTPS certificate is being issued automatically (usually 10–30s). Visiting https:// before it is ready will show a TLS error."
+msgstr "HTTPS 证书正在自动签发（通常 10–30 秒）。就绪前通过 https:// 访问会提示证书错误，请等待状态变为「已就绪」。"
+
+msgid "HTTPS certificate is being issued automatically. HTTPS will work once ready."
+msgstr "HTTPS 证书正在自动签发，就绪前 HTTPS 暂不可用，请稍候片刻。"
+
+msgid "This custom domain has no certificate yet. Only HTTP works until a certificate is issued or uploaded."
+msgstr "该自定义域名尚未签发或上传证书，当前仅 HTTP 可用，HTTPS 暂不可访问。"
+
+msgid "This domain has no HTTPS certificate yet. Issue one now or upload it in Domains before visiting via https://."
+msgstr "该域名尚未配置 HTTPS 证书，可直接点击签发证书，或在控制台「域名管理」上传后再通过 https:// 访问。"
+
+msgid "Automatic HTTPS certificate issuance failed (HTTP still works)."
+msgstr "HTTPS 证书自动签发未成功（HTTP 仍可访问）。"
+
+msgid "Automatic HTTPS certificate issuance failed (HTTP still works). Verify DNS points to the edge node and retry."
+msgstr "HTTPS 证书自动签发未成功（HTTP 仍可访问）。请确认该域名已解析到对应边缘节点后点击重试。"

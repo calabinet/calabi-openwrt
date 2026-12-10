@@ -2,12 +2,12 @@
   "schema": "calabi.openwrt.build-inputs/v1",
   "core": {
     "repository": "https://github.com/calabinet/calabi.git",
-    "commit": "976f073f1b7726dc2020631363c1362a0ed0a6cf",
-    "tree": "7163f0c42319f46275b88d20db3615a5667f291d",
-    "version": "2.13.0",
+    "commit": "d096e273db10ecad4ebe80d090395f286c411da7",
+    "tree": "68756ce034f28c9c9099e9a56c996561a7eba267",
+    "version": "2.14.0",
     "go": "go1.26.3",
-    "source_date_epoch": 1796540034,
-    "ldflags": "-s -w -X main.version=2.13.0 -X main.defaultBFFConsole=https://api.calabi.net -X main.defaultConsoleWeb=https://console.calabi.net -X main.defaultServer="
+    "source_date_epoch": 1796898249,
+    "ldflags": "-s -w -X main.version=2.14.0 -X main.defaultBFFConsole=https://api.calabi.net -X main.defaultConsoleWeb=https://console.calabi.net -X main.defaultServer="
   },
   "sdk": {
     "series": "23.05",
